@@ -16,6 +16,7 @@ public class PlayerController : MonoBehaviour
     public Camera firstPersonCameraComponent;
     public Camera thirdPersonCameraComponent;
 
+
     public float defaultFOV = 60f;
     public float sprintFOV = 75f;
     public float fovTransitionSpeed = 5f;
@@ -27,6 +28,11 @@ public class PlayerController : MonoBehaviour
     public float groundDistance = 0.4f;
     public LayerMask groundMask;
 
+    [Header("Animation")]
+    public Animator animator;
+
+    private enum State {Idle, Walking, Running, Jumping};
+    private State currentState = State.Idle;
     private bool isGrounded;
     private float verticalRotation = 0f; // Tracks up/down camera angle
     private Vector2 mouseInput;
@@ -46,7 +52,8 @@ public class PlayerController : MonoBehaviour
 
     void Start()
     {
-        characterController = GetComponent<CharacterController>();
+        if(characterController==null){ characterController = GetComponent<CharacterController>();}
+        if(animator == null){ animator = GetComponentInChildren<Animator>();}
 
         // Lock the mouse cursor to the center of the screen and hide it
         Cursor.lockState = CursorLockMode.Locked;
@@ -61,6 +68,8 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         takeInput();
+        updateState();
+        handleAnimation();
         handleRotation();
         handleMovement();
         applyGravity(); 
@@ -69,39 +78,74 @@ public class PlayerController : MonoBehaviour
 
     private void takeInput()
     {
-        // 1. Check Keyboard Movement
-        if (!Keyboard.current.anyKey.isPressed)
+        // Read keyboard states directly without the 'anyKey' restriction
+        isMovingForward = Keyboard.current.wKey.isPressed;
+        isMovingBackward = Keyboard.current.sKey.isPressed;
+        isMovingLeft = Keyboard.current.aKey.isPressed;
+        isMovingRight = Keyboard.current.dKey.isPressed;
+        
+        // Sprint logic
+        isSprinting = Keyboard.current.leftShiftKey.isPressed;
+
+        // Jump Logic (Triggers once per tap)
+        if (Keyboard.current.spaceKey.wasPressedThisFrame)
         {
-            isMovingForward = false;
-            isMovingBackward = false;
-            isMovingLeft = false;
-            isMovingRight = false;
-            isSprinting = false;
+            jumpRequested = true; 
         }
-        else
+
+        // Camera Toggling (Triggers once per tap)
+        if (Keyboard.current.vKey.wasPressedThisFrame)
         {
-            if (Keyboard.current.wKey.isPressed){ isMovingForward = true;isMovingBackward = false; }
-            if (Keyboard.current.sKey.isPressed){ isMovingBackward = true; isMovingForward = false; }
-            if (Keyboard.current.aKey.isPressed){ isMovingLeft = true; isMovingRight = false; }
-            if (Keyboard.current.dKey.isPressed){ isMovingRight = true; isMovingLeft = false; }
-            if (Keyboard.current.leftShiftKey.isPressed){ isSprinting = true;}
-            else{ isSprinting = false;}
-            if(Keyboard.current.spaceKey.wasPressedThisFrame){ jumpRequested = true; }
-            if (Keyboard.current.vKey.wasPressedThisFrame)
-            {
-                isUsingFirstPersonCamera = !isUsingFirstPersonCamera;
-                UpdateCameraViews();
-            }
+            isUsingFirstPersonCamera = !isUsingFirstPersonCamera;
+            UpdateCameraViews();
         }
         
-        
-        // 2. Check Mouse Input (Delta reads the movement of the mouse since last frame)
+        // Mouse Input (Completely independent of the keyboard now!)
         if (Mouse.current != null)
         {
             mouseInput = Mouse.current.delta.ReadValue();
         }
     }
 
+    private void updateState()
+    {
+        if (isGrounded)
+        {
+            if(isMovingForward || isMovingBackward || isMovingLeft || isMovingRight)
+            {
+                if(isSprinting){ currentState = State.Running;}
+                else{ currentState = State.Walking;}
+            }
+            else
+            {
+                currentState = State.Idle;
+            }
+        }
+        else
+        {
+            currentState = State.Jumping;
+        }
+    }
+
+    private void handleAnimation()
+    {
+        if(animator == null){ return;}
+        switch (currentState)
+        {
+            case State.Idle:
+                animator.SetFloat("Speed", 0f,0.1f, Time.deltaTime);
+                break;
+            case State.Walking:
+                animator.SetFloat("Speed",1f,0.1f, Time.deltaTime);
+                break;
+            case State.Running:
+                animator.SetFloat("Speed",2f,0.1f, Time.deltaTime);
+                break;
+            case State.Jumping:
+                animator.SetFloat("Speed", 3f,0.1f, Time.deltaTime);
+                break;
+        }
+    }
     private void handleRotation()
     {
         // Calculate rotations based on mouse delta movement
