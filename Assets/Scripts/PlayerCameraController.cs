@@ -16,8 +16,9 @@ public class PlayerCameraController : MonoBehaviour
     [SerializeField] private Transform _bHeadAnchor;
 
     [Header("Look Settings")]
-    [SerializeField] private float _sensitivityX = 0.15f;
-    [SerializeField] private float _sensitivityY = 0.15f;
+    public float SensitivityX = 0.15f;
+    public float SensitivityY = 0.15f;
+
     [SerializeField] private float _minTiltY = -35f;
     [SerializeField] private float _maxTiltY = 35f;
 
@@ -33,7 +34,6 @@ public class PlayerCameraController : MonoBehaviour
     // Public getters to expose look properties
     public float CameraYaw => _cameraYaw;
     public float CameraPitch => _cameraPitch;
-    public float SensitivityX => _sensitivityX;
     public Transform HeadAnchor => _headAnchor;
 
     public bool WasUsingFirstPersonCamera;
@@ -52,18 +52,18 @@ public class PlayerCameraController : MonoBehaviour
     /// <summary>
     /// Handles camera rotation and dynamic FOV adjustments based on player state and input.
     /// </summary>
-    public void HandleRotationAndFOV(PlayerState state, Vector2 lookDelta, bool isUsingFirstPersonCamera, bool isSprinting, Vector3 moveDirection, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay)
+    public void HandleRotationAndFOV(PlayerState state, Vector2 lookDelta, bool isUsingFirstPersonCamera, PlayerInputReader.GaitState gaitState, Vector3 moveDirection, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay)
     {
         _activeCamera = isUsingFirstPersonCamera ? _fpVirtualCamera : _tpVirtualCamera;
         // 1: Update camera FOV based on sprinting and movement
-        HandleFOV(isSprinting, moveDirection);
+        HandleFOV(gaitState == PlayerInputReader.GaitState.Sprinting, moveDirection);
 
         // 2: Update camera rotation based on input
-        HandleRotation(lookDelta, isUsingFirstPersonCamera, state, isHandshaking, isWaitingForAirborneHandshakeDelay);
-        
+        HandleRotation(lookDelta, isUsingFirstPersonCamera, state, isHandshaking, isWaitingForAirborneHandshakeDelay, moveDirection);
+        //Debug.Log(_headAnchor.localEulerAngles);    
     }
 
-    private void HandleRotation(Vector2 lookDelta, bool isUsingFirstPersonCamera, PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay)
+    private void HandleRotation(Vector2 lookDelta, bool isUsingFirstPersonCamera, PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay, Vector3 moveDirection)
     {
         if (_headAnchor == null) return;
         
@@ -76,16 +76,16 @@ public class PlayerCameraController : MonoBehaviour
         }
         else
         {
-            HandleThirdPersonAnchorRotation(state, isHandshaking, isWaitingForAirborneHandshakeDelay);
+            HandleThirdPersonAnchorRotation(state, isHandshaking, isWaitingForAirborneHandshakeDelay, moveDirection);
         }
     }
 
     private void AccumulateInput(Vector2 lookDelta)
     {
-        _cameraYaw += lookDelta.x * _sensitivityX;
+        _cameraYaw += lookDelta.x * SensitivityX;
         _cameraYaw %= 360f;
 
-        _cameraPitch -= lookDelta.y * _sensitivityY; 
+        _cameraPitch -= lookDelta.y * SensitivityY; 
         _cameraPitch %= 360f;
     }
 
@@ -100,9 +100,9 @@ public class PlayerCameraController : MonoBehaviour
         _bHeadAnchor.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
     }
 
-    private void HandleThirdPersonAnchorRotation(PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay)
+    private void HandleThirdPersonAnchorRotation(PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay, Vector3 moveDirection)
     {
-        if (IsDecoupledMode(state, isHandshaking, isWaitingForAirborneHandshakeDelay))
+        if (IsDecoupledMode(state, isHandshaking, isWaitingForAirborneHandshakeDelay, moveDirection))
         {
             ApplyDecoupledRotation();
         }
@@ -112,13 +112,14 @@ public class PlayerCameraController : MonoBehaviour
         }
     }
 
-    private bool IsDecoupledMode(PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay)
+    private bool IsDecoupledMode(PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay, Vector3 moveDirection)
     {
         return state == PlayerState.Standing || 
                state == PlayerState.Airborne || 
                state == PlayerState.Jumping || 
+               (state == PlayerState.Crouching && moveDirection == Vector3.zero) ||
                isHandshaking || 
-               isWaitingForAirborneHandshakeDelay;
+               isWaitingForAirborneHandshakeDelay ;
     }
 
     private void ApplyDecoupledRotation()

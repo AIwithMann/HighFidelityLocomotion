@@ -1,0 +1,62 @@
+CONTROLLER: PlayerAnimationController
+PARAMETERS:
+  MoveX type=1 defaultFloat=0 defaultInt=0 defaultBool=0
+  MoveZ type=1 defaultFloat=1 defaultInt=0 defaultBool=0
+  Gait type=3 defaultFloat=0 defaultInt=0 defaultBool=0
+  Speed type=1 defaultFloat=0 defaultInt=0 defaultBool=0
+  LeadFootIsLeft type=4 defaultFloat=0 defaultInt=0 defaultBool=1
+
+STATE MACHINES:
+  -1836009326201316889 => RunSM
+  3677011610609076465 => WalkSM
+  -4474642653466770766 => Base Layer
+  7998425681524476004 => CrouchSM
+
+STATES:
+  1618391427589605802 => Loop Motion
+  201350976651030989 => C2S
+  2396059030952593576 => Stop Motion Left
+  2503866121517925321 => Stop Motion Left
+  2748280291922549318 => Start Motion
+  -3419256111529151903 => Idle Motion
+  3590063332004022622 => Start Motion
+  4562474744760259467 => Stop Motion
+  -5141602718170620761 => Stop Motion Right
+  -6020472220233552506 => Stand Idle
+  -628211718036387784 => Stop Motion Right
+  6950036247941700928 => Loop Motion
+  -7835286412355498753 => Start Motion
+  9206555166707069344 => Loop Motion
+  -945615389107273424 => S2C
+
+TRANSITIONS:
+  trans -8370985496313261501 -> Start Motion | conds=[Speed=0.1] duration=0.25
+  trans -7062147044477049948 -> Stand Idle | conds=[Gait=0] duration=0.58252877
+  trans -6996865057625807796 -> Start Motion | conds=[Speed=0.1] duration=0.8216553
+  trans -6820865646134335624 -> Loop Motion | conds=[Speed=0.1] duration=0.2493496
+  trans -6258792741310506583 -> Stop Motion | conds=[Speed=0.1] duration=0.29509568
+  trans -5604679187528640848 -> Loop Motion | conds=[Gait=2, Speed=0.1] duration=0.5362859
+  trans -5575934698253939557 -> Loop Motion | conds=[Gait=3, Speed=0.1] duration=0.87151384
+  trans -5022863633988154348 -> Stand Idle | conds=[Speed=0.1] duration=0.7919576
+  trans -4657666909219330662 -> Start Motion | conds=[Speed=0.1] duration=0.8216553
+  trans -3027584991886219421 -> STATE(0) | conds=[Gait=2, Speed=0.1] duration=0.24149609
+  trans -2974626461854540914 -> Loop Motion | conds=[Speed=0.1] duration=0.18787527
+  trans -2813855583033411540 -> Stop Motion Right | conds=[Speed=0.1, LeadFootIsLeft=0] duration=0.118768305
+  trans -2434336543669027543 -> Idle Motion | conds=[Gait=1] duration=0.2785371
+  trans -2127966623913964904 -> Stand Idle | conds=[Gait=0, Speed=0.1] duration=1.2987345
+  trans -1813018298761902774 -> Start Motion | conds=[Speed=0.1] duration=0.8216553
+  trans -1681643590556090985 -> S2C | conds=[Gait=1, Speed=0.1] duration=0.25
+  trans -688275428479169868 -> Idle Motion | conds=[] duration=1.5346746
+  trans -438277775872001393 -> Stop Motion Right | conds=[Speed=0.1, LeadFootIsLeft=0] duration=0.5695324
+  trans 404806138336807814 -> Start Motion | conds=[Gait=3, Speed=0.1] duration=0.36013174
+  trans 499260298154982659 -> Stand Idle | conds=[Gait=0, Speed=0.1, LeadFootIsLeft=0] duration=0.25
+  trans 1663163017049671833 -> Stand Idle | conds=[Speed=0.1] duration=0.7919576
+  trans 2537406804381894413 -> Start Motion | conds=[] duration=0.8216553
+  trans 2671659684976779889 -> Stop Motion Left | conds=[Speed=0.1, LeadFootIsLeft=0] duration=0.1472678
+  trans 3462725895652433732 -> Stand Idle | conds=[Gait=0, Speed=0.1] duration=0.82628155
+  trans 3798411301766799952 -> Loop Motion | conds=[Speed=0.1] duration=0.2983172
+  trans 3804029917382257583 -> Stand Idle | conds=[Gait=0, Speed=0.1] duration=1.2711574
+  trans 4412748704892078823 -> C2S | conds=[Gait=0] duration=0.25
+  trans 4760025670754312440 -> Stop Motion Left | conds=[Speed=0.1, LeadFootIsLeft=0] duration=0.118768275
+  trans 5618386157063094743 -> Idle Motion | conds=[Speed=0.1] duration=0.6143906
+  trans 5853014417315970748 -> Start Motion | conds=[Speed=0.1] duration=0.43644

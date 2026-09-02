@@ -1,0 +1,30 @@
+Stop Motion Right -> Stand Idle | conds=[Gait=0, Speed=0.1, LeadFootIsLeft=0] | dur=0.25
+Stop Motion Right -> Start Motion | conds=[Speed=0.1] | dur=0.25
+Stop Motion Right -> Start Motion | conds=[none] | dur=0.8216553
+Stop Motion Right -> Stand Idle | conds=[Gait=0, Speed=0.1] | dur=1.2711574
+Stand Idle -> STATE(0) | conds=[Gait=2, Speed=0.1] | dur=0.24149609
+Stand Idle -> S2C | conds=[Gait=1, Speed=0.1] | dur=0.25
+Stand Idle -> Start Motion | conds=[Gait=3, Speed=0.1] | dur=0.36013174
+Idle Motion -> Start Motion | conds=[Speed=0.1] | dur=0.43644
+Idle Motion -> C2S | conds=[Gait=0] | dur=0.25
+Loop Motion -> Stop Motion Left | conds=[Speed=0.1, LeadFootIsLeft=0] | dur=0.1472678
+Loop Motion -> Loop Motion | conds=[Gait=3, Speed=0.1] | dur=0.87151384
+Loop Motion -> Stop Motion Right | conds=[Speed=0.1, LeadFootIsLeft=0] | dur=0.5695324
+C2S -> Stand Idle | conds=[Gait=0] | dur=0.58252877
+Stop Motion Left -> Start Motion | conds=[Speed=0.1] | dur=0.8216553
+Stop Motion Left -> Stand Idle | conds=[Gait=0, Speed=0.1] | dur=0.82628155
+Loop Motion -> Stop Motion | conds=[Speed=0.1] | dur=0.29509568
+Stop Motion -> Start Motion | conds=[Speed=0.1] | dur=0.8216553
+Stop Motion -> Idle Motion | conds=[none] | dur=1.5346746
+Stop Motion Left -> Start Motion | conds=[Speed=0.1] | dur=0.8216553
+Stop Motion Left -> Stand Idle | conds=[Gait=0, Speed=0.1] | dur=1.2987345
+Loop Motion -> Stop Motion Left | conds=[Speed=0.1, LeadFootIsLeft=0] | dur=0.118768275
+Loop Motion -> Loop Motion | conds=[Gait=2, Speed=0.1] | dur=0.5362859
+Loop Motion -> Stop Motion Right | conds=[Speed=0.1, LeadFootIsLeft=0] | dur=0.118768305
+Start Motion -> Loop Motion | conds=[Speed=0.1] | dur=0.18787527
+Start Motion -> Idle Motion | conds=[Speed=0.1] | dur=0.6143906
+Start Motion -> Loop Motion | conds=[Speed=0.1] | dur=0.2983172
+Start Motion -> Stand Idle | conds=[Speed=0.1] | dur=0.7919576
+Start Motion -> Loop Motion | conds=[Speed=0.1] | dur=0.2493496
+Start Motion -> Stand Idle | conds=[Speed=0.1] | dur=0.7919576
+S2C -> Idle Motion | conds=[Gait=1] | dur=0.2785371

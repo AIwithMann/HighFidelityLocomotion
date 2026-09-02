@@ -14,8 +14,9 @@ public class PlayerMovement : MonoBehaviour
     #endregion
 
     #region Serialized Fields
-    [SerializeField] private float _moveSpeed = 5f; // Kept specifically for airborne fallback speed
-    [SerializeField] private float _speedMultiplier = 2f;
+    [SerializeField] private float _moveSpeed = 1f;
+    [SerializeField] private float _acceleration = 1f;
+    [SerializeField] private float _deceleration = 1f;
     [SerializeField] private float _jumpHeight = 2f;
     [SerializeField] private float _gravity = -9.81f;
     [SerializeField] private float _gravityMultiplier = 1.2f;
@@ -33,19 +34,23 @@ public class PlayerMovement : MonoBehaviour
     private float _verticalVelocity;
     private float _headAnchorRot;
     private PlayerState _lastState;
+    private PlayerState _currentState;
     private bool _isHandshakingFromDecoupledToCoupledRotation;
     private Quaternion _handshakeTargetRotation;
     private float _airborneHandshakeTimer = 0f;
+    private bool _isSkiding;
     private bool _isWaitingForAirborneHandshakeDelay = false;
-    
-    // Tracks current processed root motion calculation vectors
+
+    // Accumulates ONE frame's worth of (axis-corrected) displacement, written only in
+    // OnAnimatorMove and consumed/cleared exactly once per frame in HandleMovement.
     private Vector3 _rootMotionDisplacement = Vector3.zero;
     #endregion
 
     #region Public Properties
     public Vector3 Velocity { get; private set; }
+    public bool IsSkidding => _isSkiding;
     #endregion
-    
+
     #region Public Methods
     public bool IsGrounded()
     {
@@ -65,33 +70,33 @@ public class PlayerMovement : MonoBehaviour
         }
         return float.MaxValue;
     }
-    
+
     public bool IsHandshakingRotation()
     {
         return _isHandshakingFromDecoupledToCoupledRotation;
     }
-    
+
     public bool IsWaitingForAirborneHandshakeDelay()
     {
         return _isWaitingForAirborneHandshakeDelay;
     }
 
-    public void HandleMovementAndRotation(PlayerState state, bool jumpRequested, bool isSprinting, bool isUsingFirstPersonCamera, bool cameraChanged, Vector3 moveDirection, Vector3 lookDelta, PlayerCameraController cc)
+    public void HandleMovementAndRotation(PlayerState state, bool jumpRequested, bool isUsingFirstPersonCamera, bool cameraChanged, Vector3 moveDirection, Vector3 lookDelta, PlayerCameraController cc)
     {
         if (_animator == null) _animator = GetComponent<Animator>();
-
+        _currentState = state;
         HandleGravity(jumpRequested);
-        HandleMovement(moveDirection, isSprinting, state);
-        HandleRotation(isUsingFirstPersonCamera, cameraChanged, cc, state, lookDelta);
+        HandleMovement(moveDirection, state);
+        HandleRotation(isUsingFirstPersonCamera, cameraChanged, cc, state, lookDelta, moveDirection);
     }
     #endregion
 
     #region Private Methods
     private Vector3 AdjustVelocityToSlope(Vector3 velocity)
     {
-        if(Physics.Raycast(_groundCheck.position + Vector3.up, Vector3.down, out RaycastHit hit, _rayCastLength, _groundMask))
+        if (Physics.Raycast(_groundCheck.position + Vector3.up, Vector3.down, out RaycastHit hit, _rayCastLength, _groundMask))
         {
-            if(hit.normal != Vector3.up)
+            if (hit.normal != Vector3.up)
             {
                 return Vector3.ProjectOnPlane(velocity, hit.normal);
             }
@@ -102,11 +107,11 @@ public class PlayerMovement : MonoBehaviour
     #region Level 1
     private void HandleGravity(bool jumpRequested)
     {
-        if(IsGrounded() && _verticalVelocity < 0)
+        if (IsGrounded() && _verticalVelocity < 0)
         {
             _timeNotGrounded = 0f;
             _verticalVelocity = GROUNDED_VELOCITY;
-            
+
             if (jumpRequested)
             {
                 _verticalVelocity = Mathf.Sqrt(_jumpHeight * -2f * _gravity);
@@ -114,8 +119,9 @@ public class PlayerMovement : MonoBehaviour
         }
         else
         {
+            //For the sake of designer maintainability
             _timeNotGrounded += Time.deltaTime;
-            if(_timeNotGrounded > FALL_TIMEOUT)
+            if (_timeNotGrounded > FALL_TIMEOUT)
             {
                 RespawnPlayer();
             }
@@ -130,37 +136,65 @@ public class PlayerMovement : MonoBehaviour
     {
         _characterController.enabled = false;
         transform.position = new Vector3(RESPAWN_X, RESPAWN_HEIGHT, RESPAWN_Z);
-        Velocity = Vector3.zero; 
+        Velocity = Vector3.zero;
         _timeNotGrounded = 0f;
         _characterController.enabled = true;
+        _rootMotionDisplacement = Vector3.zero;
     }
     #endregion
 
     #region Level 2
-    private void HandleMovement(Vector3 moveDirection, bool isSprinting, PlayerState state)
+    private void HandleMovement(Vector3 moveDirection, PlayerState state)
     {
         // 1. DAMPEN ANIMATOR PARAMETERS FIRST
         // Calculate the raw move magnitude vector to drive the 2D Blend Tree parameter
         float inputMagnitude = moveDirection.magnitude;
-        float speedParameterValue = isSprinting && inputMagnitude > 0.1f ? inputMagnitude * _speedMultiplier : inputMagnitude;
-        
-        // Pass normalized blended inputs directly to the engine's animation tree
-        
 
         // 2. RUN AIRBORNE VS GROUND EVALUATION
         Vector3 finalMovementDisplacement = Vector3.zero;
 
-        if (state == PlayerState.Airborne || state == PlayerState.Jumping)
+        if (state == PlayerState.Airborne || state == PlayerState.Jumping )
         {
             // Fallback to manual script forces when mid-air since root motion loops are generally grounded
+
             Vector3 airMovement = moveDirection * (_moveSpeed * AIRBORNE_SPEED_MULTIPLIER);
             Velocity = airMovement + Vector3.up * _verticalVelocity;
             finalMovementDisplacement = Velocity * Time.deltaTime;
         }
         else
         {
-            // GROUNDED LOGOCMOTION: Intercept the delta vector extracted by the animator 
-            Vector3 rootMotionVelocity = _rootMotionDisplacement / Time.deltaTime;
+            Vector3 targetVelocity = moveDirection * _moveSpeed;
+            float speedChangeRate;
+
+            // Check skidding
+            if (moveDirection.magnitude > 0.1f && Velocity.magnitude > 0.1f)
+            {
+                float directionalAgreement = Vector3.Dot(Velocity.normalized, moveDirection);
+                if (directionalAgreement < -0.6f && Velocity.magnitude > 2.0f)
+                {
+                    _isSkiding = _animator.GetFloat("Speed") > 1.5f;
+                }
+            }
+
+            speedChangeRate = moveDirection.magnitude > 0 ? _acceleration : _deceleration;
+
+            if (_isSkiding)
+            {
+                speedChangeRate = _deceleration * 3.0f;
+                targetVelocity = Vector3.zero;
+                if (Velocity.sqrMagnitude < 0.1f)
+                {
+                    _isSkiding = false;
+                }
+            }
+
+            //Velocity = Vector3.MoveTowards(Velocity, targetVelocity, speedChangeRate * Time.deltaTime);
+
+            // GROUNDED LOCOMOTION: consume the single displacement accumulated this frame
+            // by OnAnimatorMove. This is the ONLY place root motion becomes velocity.
+            Vector3 rootMotionVelocity = Time.deltaTime > 0f
+                ? _rootMotionDisplacement / Time.deltaTime
+                : Vector3.zero;
 
             if (IsGrounded())
             {
@@ -168,33 +202,47 @@ public class PlayerMovement : MonoBehaviour
             }
 
             Velocity = rootMotionVelocity + Vector3.up * _verticalVelocity;
-            
-            // Stitch the custom vertical physics integration with the captured horizontal motion translation
             finalMovementDisplacement = Velocity * Time.deltaTime;
-            //finalMovementDisplacement = rootMotionVelocity * Time.deltaTime + Vector3.up * (_verticalVelocity * Time.deltaTime);
         }
 
-        // Apply processing step to character physics container
+        // Apply processing step to character physics container ONCE per frame
         _characterController.Move(finalMovementDisplacement);
-        
+
         // Reset storage buffer frame step
         _rootMotionDisplacement = Vector3.zero;
     }
 
     /// <summary>
-    /// Mandatory internal callback function required to trap raw asset-driven translation transformations.
+    /// Captures root motion translation from the animator. Only ACCUMULATES into
+    /// _rootMotionDisplacement -- does NOT move the CharacterController itself.
+    /// Movement is applied exactly once, later, in HandleMovement.
+    ///
+    /// X and Z are swapped to account for the 90° orientation offset in GASP animations
+    /// (orientationOffsetY: 90 in import settings), which causes the animation's forward
+    /// to be aligned with Unity's +X axis instead of +Z.
     /// </summary>
     private void OnAnimatorMove()
     {
-        if (_animator == null) return;
-
-        // Cache the raw internal motion coordinates tracked by the current active clip state frame
-        _rootMotionDisplacement += _animator.deltaPosition;
+        if (_animator == null || _characterController == null) return;
+        if (_currentState == PlayerState.Standing)
+        {
+            //Zero out the delta position y
+            Vector3 correntDelta = new Vector3(-_animator.deltaPosition.x, 0f, -_animator.deltaPosition.z);
+            _rootMotionDisplacement += correntDelta;
+            return;
+        }
+        // Only apply root motion for grounded locomotion states, not for jump states
+        // Jump animations (Jump Start, Jump Land) should not have root motion Y that conflicts with script gravity
+        if (IsGrounded())
+        {
+            Vector3 correctedDelta = new Vector3(-_animator.deltaPosition.x, _animator.deltaPosition.y, -_animator.deltaPosition.z);
+            _rootMotionDisplacement += correctedDelta;
+        }
     }
     #endregion
 
     #region Level 3
-    private void HandleRotation(bool isUsingFirstPersonCamera, bool cameraChanged, PlayerCameraController cc, PlayerState state, Vector3 lookDelta)
+    private void HandleRotation(bool isUsingFirstPersonCamera, bool cameraChanged, PlayerCameraController cc, PlayerState state, Vector3 lookDelta, Vector3 moveDirection)
     {
         if (isUsingFirstPersonCamera)
         {
@@ -202,7 +250,7 @@ public class PlayerMovement : MonoBehaviour
         }
         else
         {
-            HandleThirdPersonRotation(state, cc, lookDelta);
+            HandleThirdPersonRotation(state, cc, lookDelta, moveDirection);
         }
         _lastState = state;
     }
@@ -221,15 +269,15 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    private void HandleThirdPersonRotation(PlayerState state, PlayerCameraController cc, Vector3 lookDelta)
+    private void HandleThirdPersonRotation(PlayerState state, PlayerCameraController cc, Vector3 lookDelta, Vector3 moveDirection)
     {
         HandleHandshake(state, cc);
-        
+
         if (_isHandshakingFromDecoupledToCoupledRotation)
         {
             ExecuteHandshakeRotation(cc);
         }
-        else if (state == PlayerState.Walking || state == PlayerState.Sprinting)
+        else if (state == PlayerState.Walking || state == PlayerState.Running || (state == PlayerState.Crouching && moveDirection.magnitude > 0.1) )
         {
             HandleCoupledRotation(lookDelta, cc);
         }
@@ -239,9 +287,9 @@ public class PlayerMovement : MonoBehaviour
 
     private void HandleHandshake(PlayerState state, PlayerCameraController cc)
     {
-        if(state == PlayerState.Walking || state == PlayerState.Sprinting)
-        { 
-            if(_lastState == PlayerState.Standing)
+        if (state == PlayerState.Walking || state == PlayerState.Sprinting)
+        {
+            if (_lastState == PlayerState.Standing)
             {
                 _airborneHandshakeTimer = 0f;
                 _isHandshakingFromDecoupledToCoupledRotation = true;
@@ -252,19 +300,19 @@ public class PlayerMovement : MonoBehaviour
                 _airborneHandshakeTimer = _airborneHandshakeDuration;
             }
         }
-        
-        if(_isWaitingForAirborneHandshakeDelay)
+
+        if (_isWaitingForAirborneHandshakeDelay)
         {
             _airborneHandshakeTimer -= Time.deltaTime;
-            if(_airborneHandshakeTimer <= 0f)
+            if (_airborneHandshakeTimer <= 0f)
             {
                 _airborneHandshakeTimer = 0f;
                 _isWaitingForAirborneHandshakeDelay = false;
                 _isHandshakingFromDecoupledToCoupledRotation = true;
             }
         }
-        
-        if(_isHandshakingFromDecoupledToCoupledRotation)
+
+        if (_isHandshakingFromDecoupledToCoupledRotation)
         {
             _handshakeTargetRotation = Quaternion.Euler(0f, cc.HeadAnchor.eulerAngles.y, 0f);
         }

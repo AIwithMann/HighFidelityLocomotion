@@ -1,15 +1,14 @@
 using UnityEngine;
-
+using UnityEngine.InputSystem;
 public enum PlayerState
 {
     Standing = 0,
-    Walking = 1,
-    Sprinting = 2,
-    Jumping = 3,
-    Airborne = 4,
-    Crouching = 5,
-    Driving = 6,
-    Attacking = 7
+    Crouching = 1,
+    Walking = 2,
+    Running = 3,
+    Sprinting = 4,
+    Jumping = 5,
+    Airborne = 6
 }
 
 public class PlayerMasterScript : MonoBehaviour
@@ -28,6 +27,7 @@ public class PlayerMasterScript : MonoBehaviour
     [SerializeField] private PlayerCameraController _cameraController;
     [SerializeField] private PlayerAnimationController _animationController;
     [SerializeField] private PlayerFootIK _footIK;
+    [SerializeField] private PlayerHeadIK _headIK;
 
     private PlayerState _playerState;
     private float _jumpStateTimeout = 0f;
@@ -43,6 +43,7 @@ public class PlayerMasterScript : MonoBehaviour
         if (_cameraController == null) _cameraController = GetComponent<PlayerCameraController>();
         if (_animationController == null) _animationController = GetComponent<PlayerAnimationController>();
         if (_footIK == null) _footIK = GetComponent<PlayerFootIK>();
+        if (_headIK == null) _headIK = GetComponent<PlayerHeadIK>();
 
         if (_movementController != null) _movementController.SetGroundMask(_groundMask);
         if (_footIK != null) _footIK.SetGroundMask(_groundMask);
@@ -53,15 +54,20 @@ public class PlayerMasterScript : MonoBehaviour
         }
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        _headIK.SetHeadAnchor(_cameraController.HeadAnchor);
     }
 
     // Update is called once per frame
     void Update()
     {
+        if(Keyboard.current.tKey.isPressed){
+            Time.timeScale = Time.timeScale == 1.0f? 0.2f: 1.0f;
+        }
         _inputReader.ResetTemporaryStates(_playerState);
         _inputReader.ReadInput();
         PlayerInputReader.PlayerInputData inputData = _inputReader.GetInputData();
-        ChangeState(inputData.isCrouching, inputData.jumpRequested, inputData.isSprinting, inputData.moveInput);
+        ChangeState(inputData.gaitState, inputData.jumpRequested,  inputData.moveInput);
         if (_playerState == _previousPlayerState)
         {
             // Increment frame count if the state is the same
@@ -82,7 +88,6 @@ public class PlayerMasterScript : MonoBehaviour
         _movementController.HandleMovementAndRotation(
             _playerState,
             inputData.jumpRequested,
-            inputData.isSprinting,
             inputData.isUsingFirstPersonCamera,
             inputData.shouldChangeCamera,
             inputData.moveDirection,
@@ -90,11 +95,12 @@ public class PlayerMasterScript : MonoBehaviour
             _cameraController
         );
         _footIK.SetState(_playerState);
+        _headIK.SetState(_playerState);
         _cameraController.HandleRotationAndFOV(
             _playerState,
             inputData.lookDelta,
             inputData.isUsingFirstPersonCamera,
-            inputData.isSprinting,
+            inputData.gaitState,
             inputData.moveDirection,
             _movementController.IsHandshakingRotation(),
             _movementController.IsWaitingForAirborneHandshakeDelay()
@@ -105,13 +111,13 @@ public class PlayerMasterScript : MonoBehaviour
         if (inputData.shouldChangeCamera)
             _cameraController.UpdateCameraView(inputData.isUsingFirstPersonCamera);
 
-        _animationController.HandleAnimation(_playerState, _movementController.Velocity,_movementController.DistanceToGround(), inputData.moveInput);
+        _animationController.HandleAnimation(_playerState, _movementController.Velocity, _movementController.DistanceToGround(), inputData.moveInput);
     }
     
     /// <summary>
     /// Updates player state based on input, grounded status, and jump initiation.
     /// </summary>
-    private void ChangeState(bool isCrouching, bool jumpRequested, bool isSprinting, Vector2 moveInput)
+    private void ChangeState(PlayerInputReader.GaitState gaitState, bool jumpRequested,  Vector2 moveInput)
     {
         // Tick down our safety timer
         if (_jumpStateTimeout > 0f)
@@ -122,6 +128,7 @@ public class PlayerMasterScript : MonoBehaviour
         // 1. Trigger Jump Phase
         if (jumpRequested && _playerState != PlayerState.Airborne && _playerState != PlayerState.Jumping)
         {
+            Debug.Log("NIGGGER");
             _playerState = PlayerState.Jumping;
             _jumpStateTimeout = JUMP_IGNORE_GROUND_DURATION; // Lock the ground check out
             return;
@@ -134,6 +141,11 @@ public class PlayerMasterScript : MonoBehaviour
             return;
         }
 
+        // JumpStateTimeout is used here to prevent the player from prematurely transitioning
+        // back to grounded state when they initiate a jump. If the player releases the jump
+        // button midair, they should remain in the airborne state until the JumpStateTimeout has
+        // completed. This is a safety feature to prevent fanning/flickering between states.
+
         // 3. Normal Airborne check (only evaluated if our safety timeout has finished)
         if (!_movementController.IsGrounded() && _jumpStateTimeout <= 0f)
         {
@@ -144,21 +156,26 @@ public class PlayerMasterScript : MonoBehaviour
         // 4. Grounded states (Guaranteed safe from fanning/flickering)
         if (_jumpStateTimeout <= 0f)
         {
-            if (isSprinting && moveInput != Vector2.zero)
+            switch(gaitState)
             {
-                _playerState = PlayerState.Sprinting;
-            }
-            else if (isCrouching)
-            {
-                _playerState = PlayerState.Crouching;
-            }
-            else if (moveInput != Vector2.zero)
-            {
-                _playerState = PlayerState.Walking;
-            }
-            else
-            {
-                _playerState = PlayerState.Standing;
+                case PlayerInputReader.GaitState.Crouching:
+                    _playerState = PlayerState.Crouching;
+                    break;
+                case PlayerInputReader.GaitState.Sprinting:
+                    _playerState = PlayerState.Sprinting;
+                    break;
+                case PlayerInputReader.GaitState.Walking:
+                    _playerState = PlayerState.Walking;
+                    break;
+                case PlayerInputReader.GaitState.Standing:
+                    _playerState = PlayerState.Standing;
+                    break;
+                case PlayerInputReader.GaitState.Running:
+                    _playerState = PlayerState.Running;
+                    break;
+                default:
+                    _playerState = PlayerState.Standing;
+                    break;
             }
         }
     }
