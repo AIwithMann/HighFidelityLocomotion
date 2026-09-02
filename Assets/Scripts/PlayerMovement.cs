@@ -10,7 +10,7 @@ public class PlayerMovement : MonoBehaviour
     private const float GROUNDED_VELOCITY = -2f;
     private const float GROUND_CHECK_MAX_DISTANCE = 50f;
     private const float ROTATION_SMOOTH_SPEED = 15f;
-    private const float AIRBORNE_SPEED_MULTIPLIER = 0.4f;
+    private const float Fall_SPEED_MULTIPLIER = 0.4f;
     #endregion
 
     #region Serialized Fields
@@ -21,7 +21,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float _gravity = -9.81f;
     [SerializeField] private float _gravityMultiplier = 1.2f;
     [SerializeField] private float _rayCastLength = 1.5f;
-    [SerializeField] private float _airborneHandshakeDuration = 0.5f;
+    [SerializeField] private float _FallHandshakeDuration = 0.5f;
     [SerializeField] private CharacterController _characterController;
     [SerializeField] private Transform _groundCheck;
     [SerializeField] private float _groundDistance;
@@ -37,9 +37,9 @@ public class PlayerMovement : MonoBehaviour
     private PlayerState _currentState;
     private bool _isHandshakingFromDecoupledToCoupledRotation;
     private Quaternion _handshakeTargetRotation;
-    private float _airborneHandshakeTimer = 0f;
+    private float _FallHandshakeTimer = 0f;
     private bool _isSkiding;
-    private bool _isWaitingForAirborneHandshakeDelay = false;
+    private bool _isWaitingForFallHandshakeDelay = false;
 
     // Accumulates ONE frame's worth of (axis-corrected) displacement, written only in
     // OnAnimatorMove and consumed/cleared exactly once per frame in HandleMovement.
@@ -76,9 +76,9 @@ public class PlayerMovement : MonoBehaviour
         return _isHandshakingFromDecoupledToCoupledRotation;
     }
 
-    public bool IsWaitingForAirborneHandshakeDelay()
+    public bool IsWaitingForFallHandshakeDelay()
     {
-        return _isWaitingForAirborneHandshakeDelay;
+        return _isWaitingForFallHandshakeDelay;
     }
 
     public void HandleMovementAndRotation(PlayerState state, bool jumpRequested, bool isUsingFirstPersonCamera, bool cameraChanged, Vector3 moveDirection, Vector3 lookDelta, PlayerCameraController cc)
@@ -150,14 +150,14 @@ public class PlayerMovement : MonoBehaviour
         // Calculate the raw move magnitude vector to drive the 2D Blend Tree parameter
         float inputMagnitude = moveDirection.magnitude;
 
-        // 2. RUN AIRBORNE VS GROUND EVALUATION
+        // 2. RUN Fall VS GROUND EVALUATION
         Vector3 finalMovementDisplacement = Vector3.zero;
 
-        if (state == PlayerState.Airborne || state == PlayerState.Jumping )
+        if (state == PlayerState.Fall || state == PlayerState.Launch )
         {
             // Fallback to manual script forces when mid-air since root motion loops are generally grounded
 
-            Vector3 airMovement = moveDirection * (_moveSpeed * AIRBORNE_SPEED_MULTIPLIER);
+            Vector3 airMovement = moveDirection * (_moveSpeed * Fall_SPEED_MULTIPLIER);
             Velocity = airMovement + Vector3.up * _verticalVelocity;
             finalMovementDisplacement = Velocity * Time.deltaTime;
         }
@@ -291,23 +291,23 @@ public class PlayerMovement : MonoBehaviour
         {
             if (_lastState == PlayerState.Standing)
             {
-                _airborneHandshakeTimer = 0f;
+                _FallHandshakeTimer = 0f;
                 _isHandshakingFromDecoupledToCoupledRotation = true;
             }
-            else if (_lastState == PlayerState.Airborne && !_isWaitingForAirborneHandshakeDelay)
+            else if (_lastState == PlayerState.Fall && !_isWaitingForFallHandshakeDelay)
             {
-                _isWaitingForAirborneHandshakeDelay = true;
-                _airborneHandshakeTimer = _airborneHandshakeDuration;
+                _isWaitingForFallHandshakeDelay = true;
+                _FallHandshakeTimer = _FallHandshakeDuration;
             }
         }
 
-        if (_isWaitingForAirborneHandshakeDelay)
+        if (_isWaitingForFallHandshakeDelay)
         {
-            _airborneHandshakeTimer -= Time.deltaTime;
-            if (_airborneHandshakeTimer <= 0f)
+            _FallHandshakeTimer -= Time.deltaTime;
+            if (_FallHandshakeTimer <= 0f)
             {
-                _airborneHandshakeTimer = 0f;
-                _isWaitingForAirborneHandshakeDelay = false;
+                _FallHandshakeTimer = 0f;
+                _isWaitingForFallHandshakeDelay = false;
                 _isHandshakingFromDecoupledToCoupledRotation = true;
             }
         }

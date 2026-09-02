@@ -115,8 +115,8 @@ public class PlayerCameraController : MonoBehaviour
     private bool IsDecoupledMode(PlayerState state, bool isHandshaking, bool isWaitingForAirborneHandshakeDelay, Vector3 moveDirection)
     {
         return state == PlayerState.Standing || 
-               state == PlayerState.Airborne || 
-               state == PlayerState.Jumping || 
+               state == PlayerState.Fall || 
+               state == PlayerState.Launch || 
                (state == PlayerState.Crouching && moveDirection == Vector3.zero) ||
                isHandshaking || 
                isWaitingForAirborneHandshakeDelay ;

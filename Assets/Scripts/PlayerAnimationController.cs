@@ -4,7 +4,7 @@ public class PlayerAnimationController : MonoBehaviour
 {
     #region Constants
     private const int AIR_STATE_GROUNDED = 0;
-    private const int AIR_STATE_JUMPING = 1;
+    private const int AIR_STATE_Launch = 1;
     private const int AIR_STATE_FALLING = 2;
     #endregion
 
@@ -189,13 +189,13 @@ public class PlayerAnimationController : MonoBehaviour
 
     private void UpdateAirState(PlayerState state, Vector3 velocity, float distanceToGround)
     {
-        if (state == PlayerState.Jumping)
+        if (state == PlayerState.Launch)
         {
-            _airState = AIR_STATE_JUMPING;
+            _airState = AIR_STATE_Launch;
         }
-        else if (state == PlayerState.Airborne)
+        else if (state == PlayerState.Fall)
         {
-            _airState = DetermineAirborneState(velocity, distanceToGround);
+            _airState = DetermineFallState(velocity, distanceToGround);
         }
         else
         {
@@ -205,13 +205,13 @@ public class PlayerAnimationController : MonoBehaviour
         _animator.SetInteger(_airStateHash, _airState);
     }
 
-    private int DetermineAirborneState(Vector3 velocity, float distanceToGround)
+    private int DetermineFallState(Vector3 velocity, float distanceToGround)
     {
         if (velocity.y < 0f)
         {
             return distanceToGround > _distanceThresholdForJumpLandingAnimation ? AIR_STATE_FALLING : AIR_STATE_GROUNDED;
         }
-        return AIR_STATE_JUMPING;
+        return AIR_STATE_Launch;
     }
 
     private void UpdateGaitParameter(PlayerState state)
@@ -224,8 +224,8 @@ public class PlayerAnimationController : MonoBehaviour
             PlayerState.Walking => 2,
             PlayerState.Running => 3,
             PlayerState.Sprinting => 4,
-            PlayerState.Jumping => 5,
-            PlayerState.Airborne => 6,
+            PlayerState.Launch => 5,
+            PlayerState.Fall => 6,
             _ => 0
         };
 

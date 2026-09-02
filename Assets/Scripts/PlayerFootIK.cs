@@ -121,8 +121,8 @@ public class PlayerFootIK : MonoBehaviour
 
     private bool ShouldDisableIK()
     {
-        return _playerState == PlayerState.Airborne || 
-               _playerState == PlayerState.Jumping;
+        return _playerState == PlayerState.Fall || 
+               _playerState == PlayerState.Launch;
     }
 
     private void ResetPelvisOffset()

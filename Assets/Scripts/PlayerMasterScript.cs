@@ -7,15 +7,13 @@ public enum PlayerState
     Walking = 2,
     Running = 3,
     Sprinting = 4,
-    Jumping = 5,
-    Airborne = 6
+    Launch = 5,
+    Fall = 6,
+    Impact = 7
 }
 
 public class PlayerMasterScript : MonoBehaviour
 {
-    
-
-    
     [Header("Global Parameters")]
     [SerializeField] private LayerMask _groundMask;
     [SerializeField] private Vector2 _rotation;
@@ -103,7 +101,7 @@ public class PlayerMasterScript : MonoBehaviour
             inputData.gaitState,
             inputData.moveDirection,
             _movementController.IsHandshakingRotation(),
-            _movementController.IsWaitingForAirborneHandshakeDelay()
+            _movementController.IsWaitingForFallHandshakeDelay()
         );
         
         
@@ -126,30 +124,30 @@ public class PlayerMasterScript : MonoBehaviour
         }
 
         // 1. Trigger Jump Phase
-        if (jumpRequested && _playerState != PlayerState.Airborne && _playerState != PlayerState.Jumping)
+        if (jumpRequested && _playerState != PlayerState.Fall && _playerState != PlayerState.Launch)
         {
             Debug.Log("NIGGGER");
-            _playerState = PlayerState.Jumping;
+            _playerState = PlayerState.Launch;
             _jumpStateTimeout = JUMP_IGNORE_GROUND_DURATION; // Lock the ground check out
             return;
         }
 
-        // 2. If we are actively in the middle of jumping, force transition straight to Airborne
-        if (_playerState == PlayerState.Jumping)
+        // 2. If we are actively in the middle of Launch, force transition straight to Fall
+        if (_playerState == PlayerState.Launch)
         {
-            _playerState = PlayerState.Airborne;
+            _playerState = PlayerState.Fall;
             return;
         }
 
         // JumpStateTimeout is used here to prevent the player from prematurely transitioning
         // back to grounded state when they initiate a jump. If the player releases the jump
-        // button midair, they should remain in the airborne state until the JumpStateTimeout has
+        // button midair, they should remain in the Fall state until the JumpStateTimeout has
         // completed. This is a safety feature to prevent fanning/flickering between states.
 
-        // 3. Normal Airborne check (only evaluated if our safety timeout has finished)
+        // 3. Normal Fall check (only evaluated if our safety timeout has finished)
         if (!_movementController.IsGrounded() && _jumpStateTimeout <= 0f)
         {
-            _playerState = PlayerState.Airborne;
+            _playerState = PlayerState.Fall;
             return;
         }
         

@@ -115,7 +115,7 @@
         public void ResetTemporaryStates(PlayerState playerState)
         {
             _shouldChangeCamera = false;
-            if(_jumpRequested && playerState == PlayerState.Airborne)
+            if(_jumpRequested && playerState == PlayerState.Fall)
             {
                 _jumpRequested = false;
             }else if(_jumpRequested ){

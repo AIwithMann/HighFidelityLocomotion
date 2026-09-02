@@ -104,9 +104,9 @@ public class PlayerHeadIK : MonoBehaviour
 
     private bool ShouldDisableIK()
     {
-        return _playerState == PlayerState.Airborne || 
-               _playerState == PlayerState.Jumping ||
-               _playerState == PlayerState.Sprinting;
+        return _playerState == PlayerState.Fall || 
+               _playerState == PlayerState.Launch ||
+               _playerState == PlayerState.Sprinting ;
     }
 
     private void ResetHeadIK()
