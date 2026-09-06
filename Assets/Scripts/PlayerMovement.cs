@@ -59,6 +59,10 @@ public class PlayerMovement : MonoBehaviour
         _animator.applyRootMotion = true;
     }
     
+    private void OnAnimatorIK(int layerIndex)
+    {
+        _animator.bodyPosition =  _characterController.transform.position;
+    }
     #endregion
 
     #region Public Methods
