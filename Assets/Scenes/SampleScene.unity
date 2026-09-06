@@ -1391,6 +1391,8 @@ MonoBehaviour:
   _animationController: {fileID: 958636587}
   _footIK: {fileID: 958636586}
   _headIK: {fileID: 0}
+  _jumpIgnoreGroundDuration: 0.15
+  _impactIgnoreGroundDuration: 2
 --- !u!114 &958636586
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1481,7 +1483,7 @@ MonoBehaviour:
   _gravity: -9.81
   _gravityMultiplier: 1.2
   _rayCastLength: 1.5
-  _airborneHandshakeDuration: 1
+  _FallHandshakeDuration: 0.5
   _characterController: {fileID: 958636591}
   _groundCheck: {fileID: 1526615369}
   _groundDistance: 0.45

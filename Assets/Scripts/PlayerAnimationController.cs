@@ -226,6 +226,7 @@ public class PlayerAnimationController : MonoBehaviour
             PlayerState.Sprinting => 4,
             PlayerState.Launch => 5,
             PlayerState.Fall => 6,
+            PlayerState.Impact => 7,
             _ => 0
         };
 
@@ -234,7 +235,7 @@ public class PlayerAnimationController : MonoBehaviour
         else if(state == PlayerState.Running) GaitFloat = 2f;
 
         _animator.SetInteger(_gaitHash, gait);
-        _animator.SetFloat(_gaitFloatHash, GaitFloat, _interpolationTime * 10, Time.deltaTime);
+        //Debug.Log(gait);
     }
 
     private void UpdateSpeedParameter(Vector2 moveInput)

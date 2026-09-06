@@ -51,6 +51,16 @@ public class PlayerMovement : MonoBehaviour
     public bool IsSkidding => _isSkiding;
     #endregion
 
+    #region Unity Lifecycle
+    private void Start()
+    {
+        if (_animator == null) _animator = GetComponent<Animator>();
+        // Ensure root motion is enabled by default for grounded states
+        _animator.applyRootMotion = true;
+    }
+    
+    #endregion
+
     #region Public Methods
     public bool IsGrounded()
     {
@@ -84,10 +94,23 @@ public class PlayerMovement : MonoBehaviour
     public void HandleMovementAndRotation(PlayerState state, bool jumpRequested, bool isUsingFirstPersonCamera, bool cameraChanged, Vector3 moveDirection, Vector3 lookDelta, PlayerCameraController cc)
     {
         if (_animator == null) _animator = GetComponent<Animator>();
-        _currentState = state;
+
+        // Detect state changes for root motion control
+        if (_currentState != state)
+        {
+            // Disable root motion for jump states, enable for grounded states
+            _animator.applyRootMotion = !IsJumpState(state);
+            _currentState = state;
+        }
+
         HandleGravity(jumpRequested);
         HandleMovement(moveDirection, state);
         HandleRotation(isUsingFirstPersonCamera, cameraChanged, cc, state, lookDelta, moveDirection);
+    }
+
+    private bool IsJumpState(PlayerState state)
+    {
+        return state == PlayerState.Launch || state == PlayerState.Fall || state == PlayerState.Impact;
     }
     #endregion
 
@@ -140,6 +163,7 @@ public class PlayerMovement : MonoBehaviour
         _timeNotGrounded = 0f;
         _characterController.enabled = true;
         _rootMotionDisplacement = Vector3.zero;
+        _animator.applyRootMotion = true; // Reset root motion after respawn
     }
     #endregion
 
@@ -153,10 +177,9 @@ public class PlayerMovement : MonoBehaviour
         // 2. RUN Fall VS GROUND EVALUATION
         Vector3 finalMovementDisplacement = Vector3.zero;
 
-        if (state == PlayerState.Fall || state == PlayerState.Launch )
+        if (state == PlayerState.Fall || state == PlayerState.Launch || state == PlayerState.Impact)
         {
-            // Fallback to manual script forces when mid-air since root motion loops are generally grounded
-
+            // Physics-driven movement for jump states (root motion disabled)
             Vector3 airMovement = moveDirection * (_moveSpeed * Fall_SPEED_MULTIPLIER);
             Velocity = airMovement + Vector3.up * _verticalVelocity;
             finalMovementDisplacement = Velocity * Time.deltaTime;
@@ -207,6 +230,7 @@ public class PlayerMovement : MonoBehaviour
 
         // Apply processing step to character physics container ONCE per frame
         _characterController.Move(finalMovementDisplacement);
+        //Debug.Log(finalMovementDisplacement);
 
         // Reset storage buffer frame step
         _rootMotionDisplacement = Vector3.zero;
@@ -224,20 +248,14 @@ public class PlayerMovement : MonoBehaviour
     private void OnAnimatorMove()
     {
         if (_animator == null || _characterController == null) return;
-        if (_currentState == PlayerState.Standing)
-        {
-            //Zero out the delta position y
-            Vector3 correntDelta = new Vector3(-_animator.deltaPosition.x, 0f, -_animator.deltaPosition.z);
-            _rootMotionDisplacement += correntDelta;
-            return;
-        }
-        // Only apply root motion for grounded locomotion states, not for jump states
-        // Jump animations (Jump Start, Jump Land) should not have root motion Y that conflicts with script gravity
-        if (IsGrounded())
+
+        // Only apply root motion for grounded states (not for jump states)
+        if (!IsJumpState(_currentState))
         {
             Vector3 correctedDelta = new Vector3(-_animator.deltaPosition.x, _animator.deltaPosition.y, -_animator.deltaPosition.z);
             _rootMotionDisplacement += correctedDelta;
         }
+        // Jump states: root motion is disabled, so no processing needed
     }
     #endregion
 

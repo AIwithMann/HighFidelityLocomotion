@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+
 public enum PlayerState
 {
     Standing = 0,
@@ -27,9 +28,18 @@ public class PlayerMasterScript : MonoBehaviour
     [SerializeField] private PlayerFootIK _footIK;
     [SerializeField] private PlayerHeadIK _headIK;
 
-    private PlayerState _playerState;
+    [Header("Timing Parameters")]
+    [SerializeField] private float _jumpIgnoreGroundDuration = 0.15f;
+    [SerializeField] private float _impactIgnoreGroundDuration = 0.5f;
+
+    private PlayerState _currentPlayerState;
+    private PlayerState _lastPlayerState;
+
     private float _jumpStateTimeout = 0f;
+    private float _impactStateTimeout = 0f;
+
     private const float JUMP_IGNORE_GROUND_DURATION = 0.15f; // Safety window to prevent ground check flicker
+    private const float IMPACT_IGNORE_GROUD_DURATION = 0.15f;
 
     private PlayerState _previousPlayerState;
     private int _stateFrameCount = 0;
@@ -62,11 +72,11 @@ public class PlayerMasterScript : MonoBehaviour
         if(Keyboard.current.tKey.isPressed){
             Time.timeScale = Time.timeScale == 1.0f? 0.2f: 1.0f;
         }
-        _inputReader.ResetTemporaryStates(_playerState);
+        _inputReader.ResetTemporaryStates(_currentPlayerState);
         _inputReader.ReadInput();
         PlayerInputReader.PlayerInputData inputData = _inputReader.GetInputData();
         ChangeState(inputData.gaitState, inputData.jumpRequested,  inputData.moveInput);
-        if (_playerState == _previousPlayerState)
+        if (_currentPlayerState == _previousPlayerState)
         {
             // Increment frame count if the state is the same
             _stateFrameCount++;
@@ -80,11 +90,11 @@ public class PlayerMasterScript : MonoBehaviour
             }
 
             // Reset tracking for the new state
-            _previousPlayerState = _playerState;
+            _previousPlayerState = _currentPlayerState;
             _stateFrameCount = 1; // Count this initial frame
         }
         _movementController.HandleMovementAndRotation(
-            _playerState,
+            _currentPlayerState,
             inputData.jumpRequested,
             inputData.isUsingFirstPersonCamera,
             inputData.shouldChangeCamera,
@@ -92,10 +102,10 @@ public class PlayerMasterScript : MonoBehaviour
             inputData.lookDelta,
             _cameraController
         );
-        _footIK.SetState(_playerState);
-        _headIK.SetState(_playerState);
+        _footIK.SetState(_currentPlayerState);
+        _headIK.SetState(_currentPlayerState);
         _cameraController.HandleRotationAndFOV(
-            _playerState,
+            _currentPlayerState,
             inputData.lookDelta,
             inputData.isUsingFirstPersonCamera,
             inputData.gaitState,
@@ -109,7 +119,7 @@ public class PlayerMasterScript : MonoBehaviour
         if (inputData.shouldChangeCamera)
             _cameraController.UpdateCameraView(inputData.isUsingFirstPersonCamera);
 
-        _animationController.HandleAnimation(_playerState, _movementController.Velocity, _movementController.DistanceToGround(), inputData.moveInput);
+        _animationController.HandleAnimation(_currentPlayerState, _movementController.Velocity, _movementController.DistanceToGround(), inputData.moveInput);
     }
     
     /// <summary>
@@ -117,25 +127,29 @@ public class PlayerMasterScript : MonoBehaviour
     /// </summary>
     private void ChangeState(PlayerInputReader.GaitState gaitState, bool jumpRequested,  Vector2 moveInput)
     {
-        // Tick down our safety timer
+        // Tick down our safety timers
         if (_jumpStateTimeout > 0f)
         {
             _jumpStateTimeout -= Time.deltaTime;
         }
 
-        // 1. Trigger Jump Phase
-        if (jumpRequested && _playerState != PlayerState.Fall && _playerState != PlayerState.Launch)
+        if (_impactStateTimeout > 0f)
         {
-            Debug.Log("NIGGGER");
-            _playerState = PlayerState.Launch;
+            _impactStateTimeout -= Time.deltaTime;
+        }
+
+        // 1. Trigger Jump Phase
+        if (jumpRequested && _currentPlayerState != PlayerState.Fall && _currentPlayerState != PlayerState.Launch)
+        {
+            _currentPlayerState = PlayerState.Launch;
             _jumpStateTimeout = JUMP_IGNORE_GROUND_DURATION; // Lock the ground check out
             return;
         }
 
         // 2. If we are actively in the middle of Launch, force transition straight to Fall
-        if (_playerState == PlayerState.Launch)
+        if (_currentPlayerState == PlayerState.Launch)
         {
-            _playerState = PlayerState.Fall;
+            _currentPlayerState = PlayerState.Fall;
             return;
         }
 
@@ -147,34 +161,43 @@ public class PlayerMasterScript : MonoBehaviour
         // 3. Normal Fall check (only evaluated if our safety timeout has finished)
         if (!_movementController.IsGrounded() && _jumpStateTimeout <= 0f)
         {
-            _playerState = PlayerState.Fall;
+            _currentPlayerState = PlayerState.Fall;
             return;
         }
-        
-        // 4. Grounded states (Guaranteed safe from fanning/flickering)
-        if (_jumpStateTimeout <= 0f)
+
+        // 4. Impact state transition (when landing from fall)
+        if (_movementController.IsGrounded() && _lastPlayerState == PlayerState.Fall && _currentPlayerState != PlayerState.Impact && _jumpStateTimeout <= 0f)
         {
+            _currentPlayerState = PlayerState.Impact;
+            _impactStateTimeout = _impactIgnoreGroundDuration; // Lock state evaluation during impact
+            return;
+        }
+
+        // 5. Grounded state transitions (only after impact timeout completes) and Normal grounded state transitions (when not in impact state)
+        if (_impactStateTimeout <= 0f && _jumpStateTimeout <= 0f)
+        {
+            Debug.Log("HI");
             switch(gaitState)
             {
                 case PlayerInputReader.GaitState.Crouching:
-                    _playerState = PlayerState.Crouching;
-                    break;
-                case PlayerInputReader.GaitState.Sprinting:
-                    _playerState = PlayerState.Sprinting;
+                    _currentPlayerState = PlayerState.Crouching;
                     break;
                 case PlayerInputReader.GaitState.Walking:
-                    _playerState = PlayerState.Walking;
+                    _currentPlayerState = PlayerState.Walking;
                     break;
                 case PlayerInputReader.GaitState.Standing:
-                    _playerState = PlayerState.Standing;
+                    _currentPlayerState = PlayerState.Standing;
                     break;
                 case PlayerInputReader.GaitState.Running:
-                    _playerState = PlayerState.Running;
+                    _currentPlayerState = PlayerState.Running;
                     break;
                 default:
-                    _playerState = PlayerState.Standing;
+                    _currentPlayerState = PlayerState.Standing;
                     break;
             }
         }
+
+        Debug.Log($"Current Player State: {_currentPlayerState}");
+        _lastPlayerState = _currentPlayerState;
     }
 }
