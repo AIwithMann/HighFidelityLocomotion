@@ -61,7 +61,7 @@ public class PlayerMovement : MonoBehaviour
     
     private void OnAnimatorIK(int layerIndex)
     {
-        _animator.bodyPosition =  _characterController.transform.position;
+        _animator.bodyPosition =  _characterController.transform.position + Vector3.up * 0.96f;
     }
     #endregion
 

@@ -1479,7 +1479,7 @@ MonoBehaviour:
   _moveSpeed: 5
   _acceleration: 1
   _deceleration: 1
-  _jumpHeight: 2
+  _jumpHeight: 1.7433
   _gravity: -9.81
   _gravityMultiplier: 1.2
   _rayCastLength: 1.5
