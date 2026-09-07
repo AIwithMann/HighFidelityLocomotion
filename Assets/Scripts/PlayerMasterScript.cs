@@ -23,10 +23,12 @@ public class PlayerMasterScript : MonoBehaviour
     [Header("Component References")]
     [SerializeField] private PlayerInputReader _inputReader;
     [SerializeField] private PlayerMovement _movementController;
+    [SerializeField] private PlayerRotation _rotationController;
     [SerializeField] private PlayerCameraController _cameraController;
     [SerializeField] private PlayerAnimationController _animationController;
     [SerializeField] private PlayerFootIK _footIK;
     [SerializeField] private PlayerHeadIK _headIK;
+    [SerializeField] private PlayerBodyIK _bodyIK;
 
     [Header("Timing Parameters")]
     [SerializeField] private float _jumpIgnoreGroundDuration = 0.15f;
@@ -48,10 +50,12 @@ public class PlayerMasterScript : MonoBehaviour
     {
         if (_inputReader == null) _inputReader = GetComponent<PlayerInputReader>();
         if (_movementController == null) _movementController = GetComponent<PlayerMovement>();
+        if (_rotationController == null) _rotationController = GetComponent<PlayerRotation>();
         if (_cameraController == null) _cameraController = GetComponent<PlayerCameraController>();
         if (_animationController == null) _animationController = GetComponent<PlayerAnimationController>();
         if (_footIK == null) _footIK = GetComponent<PlayerFootIK>();
         if (_headIK == null) _headIK = GetComponent<PlayerHeadIK>();
+        if (_bodyIK == null) _bodyIK = GetComponent<PlayerBodyIK>();
 
         if (_movementController != null) _movementController.SetGroundMask(_groundMask);
         if (_footIK != null) _footIK.SetGroundMask(_groundMask);
@@ -93,26 +97,33 @@ public class PlayerMasterScript : MonoBehaviour
             _previousPlayerState = _currentPlayerState;
             _stateFrameCount = 1; // Count this initial frame
         }
-        _movementController.HandleMovementAndRotation(
-            _currentPlayerState,
-            inputData.jumpRequested,
+        // 1. Movement (gravity, root motion, position)
+        _movementController.HandleMovement(_currentPlayerState, inputData.jumpRequested, inputData.moveDirection);
+
+        // 2. Rotation (camera coupling, handshake)
+        _rotationController.HandleRotation(
             inputData.isUsingFirstPersonCamera,
             inputData.shouldChangeCamera,
-            inputData.moveDirection,
+            _cameraController,
+            _currentPlayerState,
             inputData.lookDelta,
-            _cameraController
+            inputData.moveDirection
         );
-        _footIK.SetState(_currentPlayerState);
-        _headIK.SetState(_currentPlayerState);
+
+        // 3. Camera (uses rotation state)
         _cameraController.HandleRotationAndFOV(
             _currentPlayerState,
             inputData.lookDelta,
             inputData.isUsingFirstPersonCamera,
             inputData.gaitState,
             inputData.moveDirection,
-            _movementController.IsHandshakingRotation(),
-            _movementController.IsWaitingForFallHandshakeDelay()
+            _rotationController.IsHandshakingRotation(),
+            _rotationController.IsWaitingForFallHandshakeDelay()
         );
+
+        // 4. IK systems (automatic execution order via Unity)
+        _footIK.SetState(_currentPlayerState);
+        _headIK.SetState(_currentPlayerState);
         
         
         // Only update camera priority when mode changes
@@ -176,7 +187,6 @@ public class PlayerMasterScript : MonoBehaviour
         // 5. Grounded state transitions (only after impact timeout completes) and Normal grounded state transitions (when not in impact state)
         if (_impactStateTimeout <= 0f && _jumpStateTimeout <= 0f)
         {
-            Debug.Log("HI");
             switch(gaitState)
             {
                 case PlayerInputReader.GaitState.Crouching:
@@ -197,7 +207,6 @@ public class PlayerMasterScript : MonoBehaviour
             }
         }
 
-        Debug.Log($"Current Player State: {_currentPlayerState}");
         _lastPlayerState = _currentPlayerState;
     }
 }

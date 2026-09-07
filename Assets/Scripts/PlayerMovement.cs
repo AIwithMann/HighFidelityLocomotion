@@ -9,7 +9,6 @@ public class PlayerMovement : MonoBehaviour
     private const float FALL_TIMEOUT = 3f;
     private const float GROUNDED_VELOCITY = -2f;
     private const float GROUND_CHECK_MAX_DISTANCE = 50f;
-    private const float ROTATION_SMOOTH_SPEED = 15f;
     private const float Fall_SPEED_MULTIPLIER = 0.4f;
     #endregion
 
@@ -21,7 +20,6 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float _gravity = -9.81f;
     [SerializeField] private float _gravityMultiplier = 1.2f;
     [SerializeField] private float _rayCastLength = 1.5f;
-    [SerializeField] private float _FallHandshakeDuration = 0.5f;
     [SerializeField] private CharacterController _characterController;
     [SerializeField] private Transform _groundCheck;
     [SerializeField] private float _groundDistance;
@@ -32,14 +30,8 @@ public class PlayerMovement : MonoBehaviour
     private LayerMask _groundMask;
     private float _timeNotGrounded;
     private float _verticalVelocity;
-    private float _headAnchorRot;
-    private PlayerState _lastState;
     private PlayerState _currentState;
-    private bool _isHandshakingFromDecoupledToCoupledRotation;
-    private Quaternion _handshakeTargetRotation;
-    private float _FallHandshakeTimer = 0f;
     private bool _isSkiding;
-    private bool _isWaitingForFallHandshakeDelay = false;
 
     // Accumulates ONE frame's worth of (axis-corrected) displacement, written only in
     // OnAnimatorMove and consumed/cleared exactly once per frame in HandleMovement.
@@ -57,11 +49,6 @@ public class PlayerMovement : MonoBehaviour
         if (_animator == null) _animator = GetComponent<Animator>();
         // Ensure root motion is enabled by default for grounded states
         _animator.applyRootMotion = true;
-    }
-    
-    private void OnAnimatorIK(int layerIndex)
-    {
-        _animator.bodyPosition =  _characterController.transform.position + Vector3.up * 0.96f;
     }
     #endregion
 
@@ -85,20 +72,8 @@ public class PlayerMovement : MonoBehaviour
         return float.MaxValue;
     }
 
-    public bool IsHandshakingRotation()
+    public void HandleMovement(PlayerState state, bool jumpRequested, Vector3 moveDirection)
     {
-        return _isHandshakingFromDecoupledToCoupledRotation;
-    }
-
-    public bool IsWaitingForFallHandshakeDelay()
-    {
-        return _isWaitingForFallHandshakeDelay;
-    }
-
-    public void HandleMovementAndRotation(PlayerState state, bool jumpRequested, bool isUsingFirstPersonCamera, bool cameraChanged, Vector3 moveDirection, Vector3 lookDelta, PlayerCameraController cc)
-    {
-        if (_animator == null) _animator = GetComponent<Animator>();
-
         // Detect state changes for root motion control
         if (_currentState != state)
         {
@@ -108,8 +83,7 @@ public class PlayerMovement : MonoBehaviour
         }
 
         HandleGravity(jumpRequested);
-        HandleMovement(moveDirection, state);
-        HandleRotation(isUsingFirstPersonCamera, cameraChanged, cc, state, lookDelta, moveDirection);
+        HandleMovementActual(moveDirection, state);
     }
 
     private bool IsJumpState(PlayerState state)
@@ -172,7 +146,7 @@ public class PlayerMovement : MonoBehaviour
     #endregion
 
     #region Level 2
-    private void HandleMovement(Vector3 moveDirection, PlayerState state)
+    private void HandleMovementActual(Vector3 moveDirection, PlayerState state)
     {
         // 1. DAMPEN ANIMATOR PARAMETERS FIRST
         // Calculate the raw move magnitude vector to drive the 2D Blend Tree parameter
@@ -260,102 +234,6 @@ public class PlayerMovement : MonoBehaviour
             _rootMotionDisplacement += correctedDelta;
         }
         // Jump states: root motion is disabled, so no processing needed
-    }
-    #endregion
-
-    #region Level 3
-    private void HandleRotation(bool isUsingFirstPersonCamera, bool cameraChanged, PlayerCameraController cc, PlayerState state, Vector3 lookDelta, Vector3 moveDirection)
-    {
-        if (isUsingFirstPersonCamera)
-        {
-            HandleFirstPersonRotation(cameraChanged, cc, lookDelta);
-        }
-        else
-        {
-            HandleThirdPersonRotation(state, cc, lookDelta, moveDirection);
-        }
-        _lastState = state;
-    }
-
-    private void HandleFirstPersonRotation(bool cameraChanged, PlayerCameraController cc, Vector3 lookDelta)
-    {
-        if (cameraChanged)
-        {
-            transform.rotation = Quaternion.Euler(0f, cc.HeadAnchor.eulerAngles.y, 0f);
-            cc.HeadAnchor.localRotation = Quaternion.Euler(0f, 0f, 0f);
-            cc.ResetLocalYaw();
-        }
-        else
-        {
-            transform.Rotate(Vector3.up * lookDelta.x * cc.SensitivityX);
-        }
-    }
-
-    private void HandleThirdPersonRotation(PlayerState state, PlayerCameraController cc, Vector3 lookDelta, Vector3 moveDirection)
-    {
-        HandleHandshake(state, cc);
-
-        if (_isHandshakingFromDecoupledToCoupledRotation)
-        {
-            ExecuteHandshakeRotation(cc);
-        }
-        else if (state == PlayerState.Walking || state == PlayerState.Running || (state == PlayerState.Crouching && moveDirection.magnitude > 0.1) )
-        {
-            HandleCoupledRotation(lookDelta, cc);
-        }
-        Debug.DrawRay(transform.position, transform.forward * 2f, Color.red);
-        Debug.DrawRay(cc.HeadAnchor.position, cc.HeadAnchor.forward * 2f, Color.blue);
-    }
-
-    private void HandleHandshake(PlayerState state, PlayerCameraController cc)
-    {
-        if (state == PlayerState.Walking || state == PlayerState.Sprinting)
-        {
-            if (_lastState == PlayerState.Standing)
-            {
-                _FallHandshakeTimer = 0f;
-                _isHandshakingFromDecoupledToCoupledRotation = true;
-            }
-            else if (_lastState == PlayerState.Fall && !_isWaitingForFallHandshakeDelay)
-            {
-                _isWaitingForFallHandshakeDelay = true;
-                _FallHandshakeTimer = _FallHandshakeDuration;
-            }
-        }
-
-        if (_isWaitingForFallHandshakeDelay)
-        {
-            _FallHandshakeTimer -= Time.deltaTime;
-            if (_FallHandshakeTimer <= 0f)
-            {
-                _FallHandshakeTimer = 0f;
-                _isWaitingForFallHandshakeDelay = false;
-                _isHandshakingFromDecoupledToCoupledRotation = true;
-            }
-        }
-
-        if (_isHandshakingFromDecoupledToCoupledRotation)
-        {
-            _handshakeTargetRotation = Quaternion.Euler(0f, cc.HeadAnchor.eulerAngles.y, 0f);
-        }
-    }
-
-    private void ExecuteHandshakeRotation(PlayerCameraController cc)
-    {
-        float rawYawBeforeSlerp = transform.eulerAngles.y;
-        transform.rotation = Quaternion.Slerp(transform.rotation, _handshakeTargetRotation, Time.deltaTime * ROTATION_SMOOTH_SPEED);
-        float turnedDelta = Mathf.DeltaAngle(rawYawBeforeSlerp, transform.eulerAngles.y);
-        cc.UpdateYawDuringHandshake(turnedDelta);
-
-        if (Quaternion.Angle(transform.rotation, _handshakeTargetRotation) < 1f)
-        {
-            _isHandshakingFromDecoupledToCoupledRotation = false;
-        }
-    }
-
-    private void HandleCoupledRotation(Vector3 lookDelta, PlayerCameraController cc)
-    {
-        transform.Rotate(Vector3.up * lookDelta.x * cc.SensitivityX);
     }
     #endregion
     #endregion
