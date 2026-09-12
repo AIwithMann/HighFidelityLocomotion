@@ -57,7 +57,6 @@ public class PlayerFootIK : MonoBehaviour
 
     private void OnAnimatorIK(int layerIndex)
     {
-        return;
         if (_animator == null) return;
 
         UpdateIKWeights();

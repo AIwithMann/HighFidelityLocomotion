@@ -865,10 +865,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e41276e461374f3459ddcb31a4ec28e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  animator: {fileID: 958636583}
-  controller: {fileID: 958636591}
-  rootBone: {fileID: 2168394225425754670}
-  bindPoseRootOffsetY: 0
 --- !u!95 &557691170
 Animator:
   serializedVersion: 7
@@ -1387,10 +1383,12 @@ MonoBehaviour:
   _rotation: {x: 0, y: 0}
   _inputReader: {fileID: 958636590}
   _movementController: {fileID: 958636589}
+  _rotationController: {fileID: 919132148408011727}
   _cameraController: {fileID: 958636588}
   _animationController: {fileID: 958636587}
   _footIK: {fileID: 958636586}
-  _headIK: {fileID: 0}
+  _headIK: {fileID: 919132148408011726}
+  _bodyIK: {fileID: 919132148408011728}
   _jumpIgnoreGroundDuration: 0.15
   _impactIgnoreGroundDuration: 2
 --- !u!114 &958636586
@@ -1483,11 +1481,11 @@ MonoBehaviour:
   _gravity: -9.81
   _gravityMultiplier: 1.2
   _rayCastLength: 1.5
-  _FallHandshakeDuration: 0.5
   _characterController: {fileID: 958636591}
   _groundCheck: {fileID: 1526615369}
   _groundDistance: 0.45
   _animator: {fileID: 958636583}
+  _bodyIK: {fileID: 0}
 --- !u!114 &958636590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3523,6 +3521,7 @@ GameObject:
   - component: {fileID: 958636586}
   - component: {fileID: 958636585}
   - component: {fileID: 919132148408011726}
+  - component: {fileID: 919132148408011728}
   - component: {fileID: 919132148408011727}
   m_Layer: 0
   m_Name: SKM_UEFN_Mannequin
@@ -3561,13 +3560,28 @@ MonoBehaviour:
   m_GameObject: {fileID: 919132148408011725}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e41276e461374f3459ddcb31a4ec28e7, type: 3}
+  m_Script: {fileID: 11500000, guid: 6e2d1dc12a0a502458d1193c7089687a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RootBoneYController
-  animator: {fileID: 958636583}
-  controller: {fileID: 958636591}
-  rootBone: {fileID: 2168394225425754670}
-  bindPoseRootOffsetY: 0
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerRotation
+  _FallHandshakeDuration: 0.5
+--- !u!114 &919132148408011728
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132148408011725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebaebe07eb1f212428d86060803fa1e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBodyIK
+  _animator: {fileID: 958636583}
+  _characterController: {fileID: 958636591}
+  _bodyPositionOffsetY: 0.96
+  _springStiffness: 10000
+  _springDamping: 28
+  _launchDipFactor: 0.15
 --- !u!1 &939789574891193365
 GameObject:
   m_ObjectHideFlags: 0

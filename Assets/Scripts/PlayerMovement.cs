@@ -24,6 +24,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Transform _groundCheck;
     [SerializeField] private float _groundDistance;
     [SerializeField] private Animator _animator; // Cached animator to evaluate Root Motion properties
+    [SerializeField] private PlayerBodyIK _bodyIK; // Reference to body IK for jump spring system
     #endregion
 
     #region Private Fields
@@ -47,6 +48,7 @@ public class PlayerMovement : MonoBehaviour
     private void Start()
     {
         if (_animator == null) _animator = GetComponent<Animator>();
+        if (_bodyIK == null) _bodyIK = GetComponent<PlayerBodyIK>();
         // Ensure root motion is enabled by default for grounded states
         _animator.applyRootMotion = true;
     }
@@ -116,6 +118,11 @@ public class PlayerMovement : MonoBehaviour
             if (jumpRequested)
             {
                 _verticalVelocity = Mathf.Sqrt(_jumpHeight * -2f * _gravity);
+                // Apply launch impulse to body IK spring system
+                if (_bodyIK != null)
+                {
+                    _bodyIK.ApplyLaunchImpulse(_verticalVelocity);
+                }
             }
         }
         else

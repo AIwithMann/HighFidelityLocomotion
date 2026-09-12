@@ -124,7 +124,7 @@ public class PlayerMasterScript : MonoBehaviour
         // 4. IK systems (automatic execution order via Unity)
         _footIK.SetState(_currentPlayerState);
         _headIK.SetState(_currentPlayerState);
-        
+        _bodyIK.SetState(_currentPlayerState);
         
         // Only update camera priority when mode changes
         if (inputData.shouldChangeCamera)
