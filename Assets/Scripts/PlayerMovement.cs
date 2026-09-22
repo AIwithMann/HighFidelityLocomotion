@@ -25,6 +25,11 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float _groundDistance;
     [SerializeField] private Animator _animator; // Cached animator to evaluate Root Motion properties
     [SerializeField] private PlayerBodyIK _bodyIK; // Reference to body IK for jump spring system
+
+    [Header("Impact Transition")]
+    [SerializeField] private float _impactTransitoinDuration = 1f;
+    [SerializeField] private float _impactPredictionBuffer = 0.1f;
+    [SerializeField] private float _maxFallPredictionDistance = 50f;
     #endregion
 
     #region Private Fields
@@ -59,6 +64,17 @@ public class PlayerMovement : MonoBehaviour
     {
         return Physics.CheckSphere(_groundCheck.position, _groundDistance, _groundMask);
     }
+
+    public bool HasImpactTimeLeft()
+    {
+        float leftFootTimeToImpact = CalculateTimeToImpact(HumanBodyBones.LeftFoot);
+        float rightFootTimeToImpact = CalculateTimeToImpact(HumanBodyBones.RightFoot);
+        
+        float maxTimeToImpact = Mathf.Max(leftFootTimeToImpact, rightFootTimeToImpact);
+
+        return maxTimeToImpact <= (_impactTransitoinDuration + _impactPredictionBuffer);
+    }
+
 
     public void SetGroundMask(LayerMask groundMask)
     {
@@ -139,6 +155,7 @@ public class PlayerMovement : MonoBehaviour
             }
         }
     }
+    
 
     private void RespawnPlayer()
     {
@@ -150,6 +167,27 @@ public class PlayerMovement : MonoBehaviour
         _rootMotionDisplacement = Vector3.zero;
         _animator.applyRootMotion = true; // Reset root motion after respawn
     }
+
+    private float CalculateTimeToImpact(HumanBodyBones bone)
+    {
+        Transform footBone = _animator.GetBoneTransform(bone);
+        Vector3 footPosition = footBone.position;
+
+        if (Physics.Raycast(footPosition + Vector3.up, Vector3.down, out RaycastHit hit, _maxFallPredictionDistance, _groundMask))
+        {
+            float h = footPosition.y - hit.point.y;
+            float v = - _verticalVelocity;
+            float g = -_gravity * _gravityMultiplier;
+
+            float d = v * v + 2f * g * h;
+            if (d >= 0f)
+            {
+                return (-v + Mathf.Sqrt(d)) / g;
+            }
+        }
+        return float.MaxValue;
+    }
+
     #endregion
 
     #region Level 2

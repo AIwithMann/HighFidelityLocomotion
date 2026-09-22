@@ -225,13 +225,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 80538655}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.96547264, z: -0.26050454, w: 0}
+  m_LocalRotation: {x: 0, y: 0.9961947, z: -0.08715578, w: 0}
   m_LocalPosition: {x: -40.173935, y: -3.7, z: 19.581688}
   m_LocalScale: {x: 1, y: 1, z: 2.2}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1201308981}
-  m_LocalEulerAnglesHint: {x: 30.2, y: 180, z: 0}
+  m_LocalEulerAnglesHint: {x: 10, y: 180, z: 0}
 --- !u!1 &302694626
 GameObject:
   m_ObjectHideFlags: 0
@@ -827,7 +827,6 @@ GameObject:
   m_Component:
   - component: {fileID: 557691168}
   - component: {fileID: 557691169}
-  - component: {fileID: 557691170}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -865,28 +864,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e41276e461374f3459ddcb31a4ec28e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
---- !u!95 &557691170
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 557691167}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 0}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &715764810
 GameObject:
   m_ObjectHideFlags: 0
@@ -1408,11 +1385,21 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _maxFootIKWeight: 1
-  _footOffset: 0.15
+  _minFootIKWeight: 0.2
+  _upperBound: 0.5
+  _groundCorrectionBlend: 1
+  _footOffsetIdle: 0.1
+  _footOffsetMoving: 0.1
   _rayCastLengthPelvis: 2
-  _pelvisPullDownThreshold: 0.5
-  _pelvisPullDownSpeed: 5
+  _speedThresholdForFullSwing: 10000
+  _weightSmoothingSpeed: 12
+  _footOffsetBlendSpeed: 5
+  _targetImpactLeftWeight: 0.8
+  _targetImpactRightWeight: 0.8
+  _pelvisPullDownThreshold: 0.3
+  _pelvisPullDownSpeed: 1
   _footRotationSpeed: 15
+  _lastPelvisOffset: 0
 --- !u!114 &958636587
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1486,6 +1473,9 @@ MonoBehaviour:
   _groundDistance: 0.45
   _animator: {fileID: 958636583}
   _bodyIK: {fileID: 0}
+  _impactTransitoinDuration: 1
+  _impactPredictionBuffer: 0.1
+  _maxFallPredictionDistance: 50
 --- !u!114 &958636590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1584,13 +1574,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 2
+  m_Height: 1.615
   m_Radius: 0.5
   m_SlopeLimit: 55
   m_StepOffset: 0.2
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 1.08, z: 0}
+  m_Center: {x: 0, y: 0.8, z: 0}
 --- !u!1 &1102485288
 GameObject:
   m_ObjectHideFlags: 0
@@ -2554,14 +2544,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1891427929}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4436805662344911587}
   m_Father: {fileID: 543450652331741559}
-  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1928169253
 GameObject:
   m_ObjectHideFlags: 0
@@ -3546,9 +3536,11 @@ MonoBehaviour:
   _maxHeadIKWeight: 1
   _lookDistance: 5
   _smoothingSpeed: 5
+  _maxYaw: 70
+  _minYaw: -70
   _maxPitch: 45
   _minPitch: -45
-  _bodyWeight: 0.5
+  _bodyWeight: 0.15
   _headWeight: 1
   _eyesWeight: 1
 --- !u!114 &919132148408011727

@@ -177,7 +177,7 @@ public class PlayerMasterScript : MonoBehaviour
         }
 
         // 4. Impact state transition (when landing from fall)
-        if (_movementController.IsGrounded() && _lastPlayerState == PlayerState.Fall && _currentPlayerState != PlayerState.Impact && _jumpStateTimeout <= 0f)
+        if (_movementController.HasImpactTimeLeft() && _lastPlayerState == PlayerState.Fall && _currentPlayerState != PlayerState.Impact && _jumpStateTimeout <= 0f)
         {
             _currentPlayerState = PlayerState.Impact;
             _impactStateTimeout = _impactIgnoreGroundDuration; // Lock state evaluation during impact

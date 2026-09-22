@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 using System.IO;
-public class RecordJumpApexFrame
+public class RecordJumpApexFrame : EditorWindow
 {
     // Menu Item to record jump apex frame for selected clips
     [MenuItem("Tools/Record Jump Apex Frame For Selected Clips")]
