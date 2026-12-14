@@ -78,10 +78,6 @@
                 _isUsingFirstPersonCamera = !_isUsingFirstPersonCamera;
                 _shouldChangeCamera = true;
             }
-            // if (Keyboard.current.cKey.wasPressedThisFrame)
-            // {
-            //     _isCrouching = !_isCrouching;
-            // } 
             if(Mouse.current != null)
             {
                 _mouseInput = Mouse.current.delta.ReadValue();
@@ -94,18 +90,18 @@
         /// </summary>
         public PlayerInputData GetInputData()
         {
-        PlayerInputData data = new PlayerInputData
-        {
-            moveDirection = _moveDirection,
-            lookDelta = _lookDelta,
-            moveInput = _moveInput,
-            gaitState = _gaitState,
-            jumpRequested = _jumpRequested,
-            isUsingFirstPersonCamera = _isUsingFirstPersonCamera,
-            shouldChangeCamera = _shouldChangeCamera
-        };
+            PlayerInputData data = new PlayerInputData
+            {
+                moveDirection = _moveDirection,
+                lookDelta = _lookDelta,
+                moveInput = _moveInput,
+                gaitState = _gaitState,
+                jumpRequested = _jumpRequested,
+                isUsingFirstPersonCamera = _isUsingFirstPersonCamera,
+                shouldChangeCamera = _shouldChangeCamera
+            };
 
-        return data;
+            return data;
         }
             
 
@@ -118,12 +114,6 @@
             if(_jumpRequested && playerState == PlayerState.Fall)
             {
                 _jumpRequested = false;
-            }else if(_jumpRequested ){
-                _jumpRequested = true;
             }
-            else{
-                _jumpRequested = false;
-            }
-            
         }
     }

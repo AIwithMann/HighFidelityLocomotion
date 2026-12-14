@@ -10,6 +10,7 @@ public class PlayerAnimationController : MonoBehaviour
 
     #region Serialized Fields
     [SerializeField] private Animator _animator;
+    [SerializeField] private FootContact _footContact;
     [SerializeField] private float _distanceThresholdForJumpLandingAnimation = 2.0f;
     [SerializeField] private float _interpolationTime = 0.1f;
 
@@ -98,6 +99,7 @@ public class PlayerAnimationController : MonoBehaviour
             Gizmos.color = Color.yellow;
             Gizmos.DrawLine(_rightFootBone.position, _leftFootBone.position);
         }
+        
     }
     #endregion
 

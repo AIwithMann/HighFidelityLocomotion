@@ -100,14 +100,7 @@ public class PlayerHeadIK : MonoBehaviour
 
     private float CalculateTargetIKWeight() 
     {
-        if (_playerState == PlayerState.Standing || 
-            _playerState == PlayerState.Walking || 
-            _playerState == PlayerState.Running || 
-            _playerState == PlayerState.Crouching) 
-        {
-            return _maxHeadIKWeight;
-        }
-        return 0f;
+        return _maxHeadIKWeight;
     }
 
     private bool ShouldDisableIK() 

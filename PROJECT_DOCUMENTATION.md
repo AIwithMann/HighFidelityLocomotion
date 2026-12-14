@@ -66,8 +66,7 @@ PlayerMasterScript (The Brain)
 ├── PlayerCameraController (Camera System)
 ├── PlayerAnimationController (Animation Control)
 ├── PlayerFootIK (Foot Placement)
-├── PlayerHeadIK (Head Looking)
-└── PlayerBodyIK (Body Positioning)
+└── PlayerHeadIK (Head Looking)
 ```
 
 ### Data Flow
@@ -134,6 +133,11 @@ public class PlayerMasterScript : MonoBehaviour
 [Header("Component References")]
 [SerializeField] private PlayerInputReader _inputReader;
 [SerializeField] private PlayerMovement _movementController;
+[SerializeField] private PlayerRotation _rotationController;
+[SerializeField] private PlayerCameraController _cameraController;
+[SerializeField] private PlayerAnimationController _animationController;
+[SerializeField] private PlayerFootIK _footIK;
+[SerializeField] private PlayerHeadIK _headIK;
 ```
 - **Component References**: Variables that hold references to other scripts
 - **PlayerInputReader**: The type of script we're referencing
@@ -187,6 +191,11 @@ void Start()
 {
     if (_inputReader == null) _inputReader = GetComponent<PlayerInputReader>();
     if (_movementController == null) _movementController = GetComponent<PlayerMovement>();
+    if (_rotationController == null) _rotationController = GetComponent<PlayerRotation>();
+    if (_cameraController == null) _cameraController = GetComponent<PlayerCameraController>();
+    if (_animationController == null) _animationController = GetComponent<PlayerAnimationController>();
+    if (_footIK == null) _footIK = GetComponent<PlayerFootIK>();
+    if (_headIK == null) _headIK = GetComponent<PlayerHeadIK>();
 ```
 - **void Start()**: Unity function called once when game starts
 - **if (...)**: Conditional statement - checks if condition is true
@@ -335,7 +344,6 @@ void Update()
 ```csharp
     _footIK.SetState(_currentPlayerState);
     _headIK.SetState(_currentPlayerState);
-    _bodyIK.SetState(_currentPlayerState);
 ```
 - **IK Systems**: Inverse Kinematics - procedural animation
 - **SetState**: Tells each IK system what the player is doing
@@ -410,10 +418,10 @@ private void ChangeState(PlayerInputReader.GaitState gaitState, bool jumpRequest
 - **Purpose**: Detects when character falls off ledge
 
 ```csharp
-    if (_movementController.IsGrounded() && _lastPlayerState == PlayerState.Fall && _currentPlayerState != PlayerState.Impact && _jumpStateTimeout <= 0f)
+    if (_movementController.HasImpactTimeLeft() && _lastPlayerState == PlayerState.Fall && _currentPlayerState != PlayerState.Impact && _jumpStateTimeout <= 0f)
     {
         _currentPlayerState = PlayerState.Impact;
-        _impactStateTimeout = _impactIgnoreGroundDuration;
+        _impactStateTimeout = _impactIgnoreGroundDuration; // Lock state evaluation during impact
         return;
     }
 ```
@@ -711,14 +719,20 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Transform _groundCheck;
     [SerializeField] private float _groundDistance;
     [SerializeField] private Animator _animator;
-    [SerializeField] private PlayerBodyIK _bodyIK;
+
+    [Header("Impact Transition")]
+    [SerializeField] private float _impactTransitoinDuration = 1f;
+    [SerializeField] private float _impactPredictionBuffer = 0.1f;
+    [SerializeField] private float _maxFallPredictionDistance = 50f;
 ```
 - **CharacterController**: Unity component for character collision/movement
 - **Transform**: Position, rotation, scale component
 - **_groundCheck**: Transform used as origin for ground detection
 - **_groundDistance**: Radius for ground check sphere
 - **Animator**: Unity animation system component
-- **PlayerBodyIK**: Reference to body IK system
+- **_impactTransitoinDuration**: Duration of impact transition animation
+- **_impactPredictionBuffer**: Time buffer for predicting impact
+- **_maxFallPredictionDistance**: Maximum distance to predict fall impact
 
 ```csharp
     #region Private Fields
@@ -735,11 +749,20 @@ public class PlayerMovement : MonoBehaviour
 - **_isSkiding**: Whether character is skidding
 
 ```csharp
+    // Accumulates ONE frame's worth of (axis-corrected) displacement, written only in
+    // OnAnimatorMove and consumed/cleared exactly once per frame in HandleMovement.
     private Vector3 _rootMotionDisplacement = Vector3.zero;
+
+    private float _previousCorrectedBodyY;
+    private float _animationDeltaY;
+    private bool _jumpBodyInitialized;
 ```
 - **_rootMotionDisplacement**: Movement from animation (root motion)
 - **Vector3.zero**: Empty vector (0, 0, 0)
-- **Purpose**: Accumulates animation-driven movement
+- **_previousCorrectedBodyY**: Previous frame's body Y position for jump tracking
+- **_animationDeltaY**: Change in body Y position from animation
+- **_jumpBodyInitialized**: Whether jump body tracking has been initialized
+- **Purpose**: Accumulates animation-driven movement and tracks jump animation
 
 ```csharp
     #region Public Properties
@@ -756,12 +779,12 @@ public class PlayerMovement : MonoBehaviour
     private void Start()
     {
         if (_animator == null) _animator = GetComponent<Animator>();
-        if (_bodyIK == null) _bodyIK = GetComponent<PlayerBodyIK>();
+        // Ensure root motion is enabled by default for grounded states
         _animator.applyRootMotion = true;
     }
 ```
 - **applyRootMotion**: Lets animation drive character position
-- **true**: Enabled by default for grounded movement
+- **true**: Enabled by default for all states
 - **Purpose**: Initialization
 
 ```csharp
@@ -785,6 +808,21 @@ public class PlayerMovement : MonoBehaviour
 - **Purpose**: Sets which layers count as ground
 
 ```csharp
+    public bool HasImpactTimeLeft()
+    {
+        float leftFootTimeToImpact = CalculateTimeToImpact(HumanBodyBones.LeftFoot);
+        float rightFootTimeToImpact = CalculateTimeToImpact(HumanBodyBones.RightFoot);
+        
+        float maxTimeToImpact = Mathf.Max(leftFootTimeToImpact, rightFootTimeToImpact);
+
+        return maxTimeToImpact <= (_impactTransitoinDuration + _impactPredictionBuffer);
+    }
+```
+- **CalculateTimeToImpact**: Calculates time until foot hits ground
+- **Mathf.Max**: Gets larger of two values
+- **Purpose**: Predicts when character will land for impact animation timing
+
+```csharp
     public float DistanceToGround()
     {
         if (Physics.Raycast(_groundCheck.position, Vector3.down, out RaycastHit hit, GROUND_CHECK_MAX_DISTANCE, _groundMask))
@@ -804,18 +842,22 @@ public class PlayerMovement : MonoBehaviour
 ```csharp
     public void HandleMovement(PlayerState state, bool jumpRequested, Vector3 moveDirection)
     {
+        // Detect state changes for root motion control
         if (_currentState != state)
         {
-            _animator.applyRootMotion = !IsJumpState(state);
+            // Keep root motion enabled for all states - animation drives both grounded and jump motion
+            // Root motion will be consumed differently based on state
+            _animator.applyRootMotion = true;
             _currentState = state;
         }
+
         HandleGravity(jumpRequested);
         HandleMovementActual(moveDirection, state);
     }
 ```
 - **Purpose**: Main movement handler called each frame
-- **State change detection**: Enables/disables root motion based on state
-- **!IsJumpState**: Inverts result (true if NOT jump state)
+- **State change detection**: Keeps root motion enabled for all states
+- **Root motion consumption**: Different handling for grounded vs jump states
 
 ```csharp
     private bool IsJumpState(PlayerState state)
@@ -850,20 +892,15 @@ public class PlayerMovement : MonoBehaviour
         {
             _timeNotGrounded = 0f;
             _verticalVelocity = GROUNDED_VELOCITY;
+
             if (jumpRequested)
             {
-                _verticalVelocity = Mathf.Sqrt(_jumpHeight * -2f * _gravity);
-                if (_bodyIK != null)
-                {
-                    _bodyIK.ApplyLaunchImpulse(_verticalVelocity);
-                }
+                // _verticalVelocity = Mathf.Sqrt(_jumpHeight * -2f * _gravity);
             }
         }
 ```
 - **GROUNDED_VELOCITY**: Small downward force keeps character on ground
-- **Mathf.Sqrt**: Square root function
-- **Jump physics**: Calculates velocity needed for specific jump height
-- **ApplyLaunchImpulse**: Triggers body IK animation
+- **Mathf.Sqrt**: Square root function (commented out - jump now animation-driven)
 - **Purpose**: Handles ground detection and jump initiation
 
 ```csharp
@@ -894,12 +931,53 @@ public class PlayerMovement : MonoBehaviour
         _timeNotGrounded = 0f;
         _characterController.enabled = true;
         _rootMotionDisplacement = Vector3.zero;
-        _animator.applyRootMotion = true;
+        _animator.applyRootMotion = true; // Reset root motion after respawn
     }
 ```
 - **enabled**: Turns component on/off
 - **transform.position**: Character's world position
 - **Purpose**: Resets character to spawn point
+
+```csharp
+    private float CalculateTimeToImpact(HumanBodyBones bone)
+    {
+        Transform footBone = _animator.GetBoneTransform(bone);
+        Vector3 footPosition = footBone.position;
+
+        if (Physics.Raycast(footPosition + Vector3.up, Vector3.down, out RaycastHit hit, _maxFallPredictionDistance, _groundMask))
+        {
+            float h = footPosition.y - hit.point.y;
+
+            // Use animation-derived vertical velocity during jumps, physics velocity when grounded
+            float v;
+            if (IsJumpState(_currentState))
+            {
+                v = -Velocity.y;
+            }
+            else
+            {
+                v = -_verticalVelocity;
+            }
+
+            float g = -_gravity * _gravityMultiplier;
+
+            float d = v * v + 2f * g * h;
+            if (d >= 0f)
+            {
+                return (-v + Mathf.Sqrt(d)) / g;
+            }
+        }
+        return float.MaxValue;
+    }
+```
+- **HumanBodyBones**: Unity's human bone enumeration
+- **GetBoneTransform**: Gets transform of specific bone
+- **Physics.Raycast**: Shoots line to detect ground
+- **h**: Height above ground
+- **v**: Vertical velocity
+- **g**: Gravity
+- **d**: Discriminant for quadratic equation
+- **Purpose**: Calculates time until foot hits ground using physics formula
 
 ```csharp
     private void HandleMovementActual(Vector3 moveDirection, PlayerState state)
@@ -914,15 +992,21 @@ public class PlayerMovement : MonoBehaviour
 ```csharp
         if (state == PlayerState.Fall || state == PlayerState.Launch || state == PlayerState.Impact)
         {
-            Vector3 airMovement = moveDirection * (_moveSpeed * Fall_SPEED_MULTIPLIER);
-            Velocity = airMovement + Vector3.up * _verticalVelocity;
-            finalMovementDisplacement = Velocity * Time.deltaTime;
+            // Animation-driven movement for jump states
+            // Consume root motion displacement accumulated in OnAnimatorMove
+            // This includes the full Y axis motion from the jump animation
+            finalMovementDisplacement = _rootMotionDisplacement;
+
+            // Calculate velocity from animation displacement for state machine consumers
+            float animationVerticalVelocity = Time.deltaTime > 0f ? _animationDeltaY / Time.deltaTime : 0f;
+            Vector3 animationHorizontalVelocity = (finalMovementDisplacement - Vector3.up * _animationDeltaY) / Time.deltaTime;
+            Velocity = animationHorizontalVelocity + Vector3.up * animationVerticalVelocity;
         }
 ```
-- **Airborne movement**: Physics-based (no animation control)
-- **Vector3.up**: Upward direction (0, 1, 0)
-- **Time.deltaTime**: Converts velocity to displacement
-- **Purpose**: Handles movement while jumping/falling
+- **Animation-driven movement**: Jump motion comes from animation
+- **_animationDeltaY**: Vertical movement from animation this frame
+- **Velocity calculation**: Derives velocity from animation displacement
+- **Purpose**: Handles movement while jumping/falling using root motion
 
 ```csharp
         else
@@ -994,11 +1078,47 @@ public class PlayerMovement : MonoBehaviour
 - **Purpose**: Apply movement and prepare for next frame
 
 ```csharp
+    /// <summary>
+    /// Captures root motion translation from the animator. Only ACCUMULATES into
+    /// _rootMotionDisplacement -- does NOT move the CharacterController itself.
+    /// Movement is applied exactly once, later, in HandleMovement.
+    ///
+    /// X and Z are swapped to account for the 90° orientation offset in GASP animations
+    /// (orientationOffsetY: 90 in import settings), which causes the animation's forward
+    /// to be aligned with Unity's +X axis instead of +Z.
+    ///
+    /// During jump states, we consume the full root motion (including Y) from the animation
+    /// to drive the character's vertical trajectory.
+    /// </summary>
     private void OnAnimatorMove()
     {
         if (_animator == null || _characterController == null) return;
-        if (!IsJumpState(_currentState))
+
+        // For jump states, consume full root motion including Y axis
+        if (IsJumpState(_currentState))
         {
+            // Track body position Y delta for Velocity calculation
+            float currentBodyY = _animator.bodyPosition.y;
+            if(!_jumpBodyInitialized)
+            {
+                _previousCorrectedBodyY = currentBodyY;
+                _jumpBodyInitialized = true;
+                _animationDeltaY = 0f;
+            }
+            else
+            {
+                _animationDeltaY = currentBodyY - _previousCorrectedBodyY;
+                _previousCorrectedBodyY = currentBodyY;
+            }
+
+            // Consume full root motion with axis correction for jump states
+            Vector3 correctedDelta = new Vector3(-_animator.deltaPosition.x, _animator.deltaPosition.y, -_animator.deltaPosition.z);
+            _rootMotionDisplacement += correctedDelta;
+        }
+        else
+        {
+            _jumpBodyInitialized = false;
+            // Grounded states: consume root motion normally
             Vector3 correctedDelta = new Vector3(-_animator.deltaPosition.x, _animator.deltaPosition.y, -_animator.deltaPosition.z);
             _rootMotionDisplacement += correctedDelta;
         }
@@ -1006,8 +1126,9 @@ public class PlayerMovement : MonoBehaviour
 ```
 - **OnAnimatorMove**: Unity callback when animation moves root
 - **deltaPosition**: Movement from animation this frame
-- **Corrected delta**: Fixes orientation mismatch
-- **Purpose**: Captures animation-driven movement
+- **Corrected delta**: Fixes orientation mismatch (X/Z swap for 90° offset)
+- **Body position tracking**: Tracks Y delta for jump velocity calculation
+- **Purpose**: Captures animation-driven movement for both grounded and jump states
 
 ---
 
@@ -2204,136 +2325,101 @@ public class PlayerHeadIK : MonoBehaviour
 
 ---
 
-## 9. PlayerBodyIK.cs - Body Positioning
+## 9. RenameFBXClips.cs - Editor Tool
 
-Adjusts body position for jumps and impacts.
+Unity Editor tool for renaming animation clips in FBX files.
 
 ```csharp
-public class PlayerBodyIK : MonoBehaviour
+public class RenameFBXClips : EditorWindow
 {
-    [SerializeField] private Animator _animator;
-    [SerializeField] private CharacterController _characterController;
-    [SerializeField] private float _bodyPositionOffsetY = 0.96f;
-    [SerializeField] private float _springStiffness = 400f;
-    [SerializeField] private float _springDamping = 28f;
-    [SerializeField] private float _launchDipFactor = 0.15f;
-```
-- **_bodyPositionOffsetY**: Body height offset
-- **_springStiffness**: Spring stiffness for jump animation
-- **_springDamping**: Spring damping for jump animation
-- **_launchDipFactor**: How much body dips on jump
-- **Purpose**: Body IK settings
-
-```csharp
-    private PlayerState _playerState;
-    private float _hipOffsetY = 0f;
-    private float _hipOffsetVelocity = 0f;
-```
-- **_hipOffsetY**: Current hip height offset
-- **_hipOffsetVelocity**: Hip offset velocity
-- **Purpose**: Spring animation state
-
-```csharp
-    public void SetState(PlayerState playerState)
-    {
-        _playerState = playerState;
-    }
-    public void ApplyLaunchImpulse(float launchVelocity)
-    {
-        _hipOffsetVelocity -= launchVelocity * _launchDipFactor;
-    }
-```
-- **Purpose**: Configuration and impulse methods
-
-```csharp
-    private void OnAnimatorIK(int layerIndex)
-    {
-        if (_animator == null || _characterController == null) return;
-        if(_playerState == PlayerState.Launch || _playerState == PlayerState.Fall || _playerState == PlayerState.Impact)
-        {
-            float force = -_springStiffness * _hipOffsetY - _springDamping * _hipOffsetVelocity;
-            _hipOffsetVelocity += force * Time.deltaTime;
-            _hipOffsetY += _hipOffsetVelocity * Time.deltaTime;
-            Vector3 targetPos = _characterController.transform.position + Vector3.up * _bodyPositionOffsetY;
-            targetPos.y += _hipOffsetY;
-            _animator.bodyPosition = targetPos;
-        }
-    }
-```
-- **Spring physics**: Hooke's law with damping
-- **bodyPosition**: Animator body position
-- **Purpose**: Apply spring animation during jumps
-
----
-
-## 10. BatchAnimationExtractor.cs - Editor Tool
-
-Unity Editor tool for extracting animations from FBX files.
-
-```csharp
-public class BatchAnimationExtractor
-{
-    [MenuItem("Tools/Extract Animations From Selection")]
-    public static void ExtractAnimations()
+    [MenuItem("Tools/Rename FBX Clips to File Name")]
+    public static void RenameClips()
 ```
 - **[MenuItem]**: Adds menu item to Unity Editor
 - **static**: Function belongs to class, not instance
 - **Purpose**: Editor tool entry point
 
 ```csharp
-        Object[] selectedObjects = Selection.objects;
-        int extractedCount = 0;
+        Object[] selectedObjects = Selection.GetFiltered<Object>(SelectionMode.DeepAssets);
+        int changedCount = 0;
+```
+- **Selection.GetFiltered**: Gets selected objects with specific filter
+- **SelectionMode.DeepAssets**: Includes all nested assets
+- **Purpose**: Get selected FBX files
+
+```csharp
         foreach (Object obj in selectedObjects)
         {
             string assetPath = AssetDatabase.GetAssetPath(obj);
-            if (string.IsNullOrEmpty(assetPath))
-                continue;
-            string extension = Path.GetExtension(assetPath).ToLowerInvariant();
-            if (extension != ".fbx")
+            
+            // Check if the asset is an FBX file
+            if (string.IsNullOrEmpty(assetPath) || !assetPath.ToLower().EndsWith(".fbx"))
                 continue;
 ```
-- **Selection.objects**: Currently selected objects in Unity
-- **AssetDatabase.GetAssetPath**: Gets file path
-- **Path.GetExtension**: Gets file extension
-- **Purpose**: Process selected FBX files
+- **foreach**: Loops through selected objects
+- **AssetDatabase.GetAssetPath**: Gets file path in project
+- **EndsWith**: Checks file extension
+- **Purpose**: Process only FBX files
 
 ```csharp
+            // Load all sub-assets inside the FBX (including the animation clips)
             Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
-            string directory = Path.GetDirectoryName(assetPath);
-            foreach (Object subAsset in subAssets)
+            string fileName = Path.GetFileNameWithoutExtension(assetPath);
+
+            ModelImporter modelImporter = AssetImporter.GetAtPath(assetPath) as ModelImporter;
+            if (modelImporter == null) continue;
+```
+- **LoadAllAssetsAtPath**: Loads all assets in FBX file
+- **GetFileNameWithoutExtension**: Gets filename without extension
+- **ModelImporter**: Unity's FBX import settings
+- **Purpose**: Access FBX import settings
+
+```csharp
+            // Get the current clip animations setup
+            ModelImporterClipAnimation[] clipAnimations = modelImporter.clipAnimations;
+
+            // If the clips array is empty, populate it from the default take
+            if (clipAnimations.Length == 0)
             {
-                if (!(subAsset is AnimationClip))
-                    continue;
-                if (subAsset.name.StartsWith("__preview__"))
-                    continue;
-                AnimationClip sourceClip = (AnimationClip)subAsset;
-                AnimationClip newClip = new AnimationClip();
-                EditorUtility.CopySerialized(sourceClip, newClip);
-                newClip.name = sourceClip.name;
-                string newClipPath = Path.Combine(directory, sourceClip.name + ".anim");
-                newClipPath = newClipPath.Replace("\\", "/");
-                newClipPath = AssetDatabase.GenerateUniqueAssetPath(newClipPath);
-                AssetDatabase.CreateAsset(newClip, newClipPath);
-                extractedCount++;
+                clipAnimations = modelImporter.defaultClipAnimations;
+            }
+```
+- **clipAnimations**: Array of animation clips in FBX
+- **defaultClipAnimations**: Default clip from FBX
+- **Purpose**: Get animation clips
+
+```csharp
+            bool modified = false;
+            foreach (var clip in clipAnimations)
+            {
+                // Target only the default "Unreal Take" name
+                if (clip.name == "Unreal Take")
+                {
+                    clip.name = fileName;
+                    modified = true;
+                }
+            }
+```
+- **Unreal Take**: Default clip name from Unreal Engine exports
+- **clip.name**: Animation clip name
+- **Purpose**: Rename default clip to filename
+
+```csharp
+            if (modified)
+            {
+                // Apply changes and reimport the asset
+                modelImporter.clipAnimations = clipAnimations;
+                modelImporter.SaveAndReimport();
+                changedCount++;
             }
         }
-```
-- **LoadAllAssetsAtPath**: Loads all assets in file
-- **AnimationClip**: Unity animation asset
-- **EditorUtility.CopySerialized**: Copies animation data
-- **GenerateUniqueAssetPath**: Creates unique filename
-- **CreateAsset**: Creates new asset file
-- **Purpose**: Extract and save animation clips
 
-```csharp
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-        Debug.Log($"Successfully extracted {extractedCount} animation clip(s)!");
+        Debug.Log($"Successfully renamed clips in {changedCount} FBX files.");
     }
+}
 ```
-- **SaveAssets**: Saves all modified assets
-- **Refresh**: Refreshes asset database
-- **Purpose**: Finalize extraction
+- **SaveAndReimport**: Saves changes and reimports FBX
+- **Purpose**: Apply changes and report results
 
 ---
 

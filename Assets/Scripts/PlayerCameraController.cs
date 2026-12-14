@@ -117,6 +117,7 @@ public class PlayerCameraController : MonoBehaviour
         return state == PlayerState.Standing || 
                state == PlayerState.Fall || 
                state == PlayerState.Launch || 
+               state == PlayerState.Impact ||
                (state == PlayerState.Crouching && moveDirection == Vector3.zero) ||
                isHandshaking || 
                isWaitingForAirborneHandshakeDelay ;

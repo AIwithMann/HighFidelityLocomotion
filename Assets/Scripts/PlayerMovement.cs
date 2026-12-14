@@ -24,7 +24,6 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Transform _groundCheck;
     [SerializeField] private float _groundDistance;
     [SerializeField] private Animator _animator; // Cached animator to evaluate Root Motion properties
-    [SerializeField] private PlayerBodyIK _bodyIK; // Reference to body IK for jump spring system
 
     [Header("Impact Transition")]
     [SerializeField] private float _impactTransitoinDuration = 1f;
@@ -42,6 +41,10 @@ public class PlayerMovement : MonoBehaviour
     // Accumulates ONE frame's worth of (axis-corrected) displacement, written only in
     // OnAnimatorMove and consumed/cleared exactly once per frame in HandleMovement.
     private Vector3 _rootMotionDisplacement = Vector3.zero;
+
+    private float _previousCorrectedBodyY;
+    private float _animationDeltaY;
+    private bool _jumpBodyInitialized;
     #endregion
 
     #region Public Properties
@@ -53,7 +56,6 @@ public class PlayerMovement : MonoBehaviour
     private void Start()
     {
         if (_animator == null) _animator = GetComponent<Animator>();
-        if (_bodyIK == null) _bodyIK = GetComponent<PlayerBodyIK>();
         // Ensure root motion is enabled by default for grounded states
         _animator.applyRootMotion = true;
     }
@@ -95,8 +97,6 @@ public class PlayerMovement : MonoBehaviour
         // Detect state changes for root motion control
         if (_currentState != state)
         {
-            // Disable root motion for jump states, enable for grounded states
-            _animator.applyRootMotion = !IsJumpState(state);
             _currentState = state;
         }
 
@@ -130,20 +130,9 @@ public class PlayerMovement : MonoBehaviour
         {
             _timeNotGrounded = 0f;
             _verticalVelocity = GROUNDED_VELOCITY;
-
-            if (jumpRequested)
-            {
-                _verticalVelocity = Mathf.Sqrt(_jumpHeight * -2f * _gravity);
-                // Apply launch impulse to body IK spring system
-                if (_bodyIK != null)
-                {
-                    _bodyIK.ApplyLaunchImpulse(_verticalVelocity);
-                }
-            }
         }
         else
         {
-            //For the sake of designer maintainability
             _timeNotGrounded += Time.deltaTime;
             if (_timeNotGrounded > FALL_TIMEOUT)
             {
@@ -176,7 +165,18 @@ public class PlayerMovement : MonoBehaviour
         if (Physics.Raycast(footPosition + Vector3.up, Vector3.down, out RaycastHit hit, _maxFallPredictionDistance, _groundMask))
         {
             float h = footPosition.y - hit.point.y;
-            float v = - _verticalVelocity;
+
+            // Use animation-derived vertical velocity during jumps, physics velocity when grounded
+            float v;
+            if (IsJumpState(_currentState))
+            {
+                v = -Velocity.y;
+            }
+            else
+            {
+                v = -_verticalVelocity;
+            }
+
             float g = -_gravity * _gravityMultiplier;
 
             float d = v * v + 2f * g * h;
@@ -193,51 +193,23 @@ public class PlayerMovement : MonoBehaviour
     #region Level 2
     private void HandleMovementActual(Vector3 moveDirection, PlayerState state)
     {
-        // 1. DAMPEN ANIMATOR PARAMETERS FIRST
-        // Calculate the raw move magnitude vector to drive the 2D Blend Tree parameter
         float inputMagnitude = moveDirection.magnitude;
 
-        // 2. RUN Fall VS GROUND EVALUATION
         Vector3 finalMovementDisplacement = Vector3.zero;
 
         if (state == PlayerState.Fall || state == PlayerState.Launch || state == PlayerState.Impact)
         {
-            // Physics-driven movement for jump states (root motion disabled)
-            Vector3 airMovement = moveDirection * (_moveSpeed * Fall_SPEED_MULTIPLIER);
-            Velocity = airMovement + Vector3.up * _verticalVelocity;
-            finalMovementDisplacement = Velocity * Time.deltaTime;
+            finalMovementDisplacement = _rootMotionDisplacement;
+
+            float animationVerticalVelocity = _animationDeltaY;
+            Vector3 animationHorizontalVelocity = (finalMovementDisplacement - Vector3.up * _animationDeltaY);
+            Velocity = animationHorizontalVelocity + Vector3.up * animationVerticalVelocity;
         }
         else
         {
             Vector3 targetVelocity = moveDirection * _moveSpeed;
             float speedChangeRate;
 
-            // Check skidding
-            if (moveDirection.magnitude > 0.1f && Velocity.magnitude > 0.1f)
-            {
-                float directionalAgreement = Vector3.Dot(Velocity.normalized, moveDirection);
-                if (directionalAgreement < -0.6f && Velocity.magnitude > 2.0f)
-                {
-                    _isSkiding = _animator.GetFloat("Speed") > 1.5f;
-                }
-            }
-
-            speedChangeRate = moveDirection.magnitude > 0 ? _acceleration : _deceleration;
-
-            if (_isSkiding)
-            {
-                speedChangeRate = _deceleration * 3.0f;
-                targetVelocity = Vector3.zero;
-                if (Velocity.sqrMagnitude < 0.1f)
-                {
-                    _isSkiding = false;
-                }
-            }
-
-            //Velocity = Vector3.MoveTowards(Velocity, targetVelocity, speedChangeRate * Time.deltaTime);
-
-            // GROUNDED LOCOMOTION: consume the single displacement accumulated this frame
-            // by OnAnimatorMove. This is the ONLY place root motion becomes velocity.
             Vector3 rootMotionVelocity = Time.deltaTime > 0f
                 ? _rootMotionDisplacement / Time.deltaTime
                 : Vector3.zero;
@@ -253,32 +225,43 @@ public class PlayerMovement : MonoBehaviour
 
         // Apply processing step to character physics container ONCE per frame
         _characterController.Move(finalMovementDisplacement);
-        //Debug.Log(finalMovementDisplacement);
 
         // Reset storage buffer frame step
         _rootMotionDisplacement = Vector3.zero;
     }
 
-    /// <summary>
-    /// Captures root motion translation from the animator. Only ACCUMULATES into
-    /// _rootMotionDisplacement -- does NOT move the CharacterController itself.
-    /// Movement is applied exactly once, later, in HandleMovement.
-    ///
-    /// X and Z are swapped to account for the 90° orientation offset in GASP animations
-    /// (orientationOffsetY: 90 in import settings), which causes the animation's forward
-    /// to be aligned with Unity's +X axis instead of +Z.
-    /// </summary>
     private void OnAnimatorMove()
     {
         if (_animator == null || _characterController == null) return;
 
-        // Only apply root motion for grounded states (not for jump states)
-        if (!IsJumpState(_currentState))
+        // For jump states, consume full root motion including Y axis
+        if (IsJumpState(_currentState))
         {
+            // Track body position Y delta for Velocity calculation
+            float currentBodyY = _animator.bodyPosition.y;
+            if(!_jumpBodyInitialized)
+            {
+                _previousCorrectedBodyY = currentBodyY;
+                _jumpBodyInitialized = true;
+                _animationDeltaY = 0f;
+            }
+            else
+            {
+                _animationDeltaY = currentBodyY - _previousCorrectedBodyY;
+                _previousCorrectedBodyY = currentBodyY;
+            }
+
+            // Consume full root motion with axis correction for jump states
             Vector3 correctedDelta = new Vector3(-_animator.deltaPosition.x, _animator.deltaPosition.y, -_animator.deltaPosition.z);
             _rootMotionDisplacement += correctedDelta;
         }
-        // Jump states: root motion is disabled, so no processing needed
+        else
+        {
+            _jumpBodyInitialized = false;
+            // Grounded states: consume root motion normally
+            Vector3 correctedDelta = new Vector3(-_animator.deltaPosition.x, _animator.deltaPosition.y, -_animator.deltaPosition.z);
+            _rootMotionDisplacement += correctedDelta;
+        }
     }
     #endregion
     #endregion

@@ -1,0 +1,138 @@
+{
+    "presets": [
+        {
+            "name": "Art_Rules",
+            "mode": 2,
+            "baseName": "h",
+            "startNumber": 0,
+            "increment": 0,
+            "digitPadding": 0,
+            "searchFor": "",
+            "replaceWith": "",
+            "caseSensitive": true,
+            "sortByHierarchy": true,
+            "replaceKnownPrefixes": false,
+            "rules": [
+                {
+                    "category": 0,
+                    "prefix": "IMG_"
+                },
+                {
+                    "category": 1,
+                    "prefix": "M_"
+                },
+                {
+                    "category": 2,
+                    "prefix": "PF_"
+                },
+                {
+                    "category": 3,
+                    "prefix": "SM_"
+                },
+                {
+                    "category": 4,
+                    "prefix": "SM_"
+                },
+                {
+                    "category": 5,
+                    "prefix": "AN_"
+                },
+                {
+                    "category": 6,
+                    "prefix": "AC_"
+                },
+                {
+                    "category": 7,
+                    "prefix": "AU_"
+                },
+                {
+                    "category": 8,
+                    "prefix": "SH_"
+                },
+                {
+                    "category": 9,
+                    "prefix": "SO_"
+                },
+                {
+                    "category": 10,
+                    "prefix": "SC_"
+                },
+                {
+                    "category": 11,
+                    "prefix": ""
+                },
+                {
+                    "category": 12,
+                    "prefix": ""
+                }
+            ]
+        },
+        {
+            "name": "hello",
+            "mode": 0,
+            "baseName": "jgn",
+            "startNumber": 0,
+            "increment": 0,
+            "digitPadding": 0,
+            "searchFor": "",
+            "replaceWith": "",
+            "caseSensitive": true,
+            "sortByHierarchy": true,
+            "replaceKnownPrefixes": true,
+            "rules": [
+                {
+                    "category": 0,
+                    "prefix": "T_"
+                },
+                {
+                    "category": 1,
+                    "prefix": "M_"
+                },
+                {
+                    "category": 2,
+                    "prefix": "PF_"
+                },
+                {
+                    "category": 3,
+                    "prefix": "SM_"
+                },
+                {
+                    "category": 4,
+                    "prefix": "SM_"
+                },
+                {
+                    "category": 5,
+                    "prefix": "AN_"
+                },
+                {
+                    "category": 6,
+                    "prefix": "AC_"
+                },
+                {
+                    "category": 7,
+                    "prefix": "AU_"
+                },
+                {
+                    "category": 8,
+                    "prefix": "SH_"
+                },
+                {
+                    "category": 9,
+                    "prefix": "SO_"
+                },
+                {
+                    "category": 10,
+                    "prefix": "SC_"
+                },
+                {
+                    "category": 11,
+                    "prefix": ""
+                },
+                {
+                    "category": 12,
+                    "prefix": ""
+                }
+            ]
+        }
+    ]
+}

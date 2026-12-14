@@ -17,8 +17,6 @@ public class PlayerMasterScript : MonoBehaviour
 {
     [Header("Global Parameters")]
     [SerializeField] private LayerMask _groundMask;
-    [SerializeField] private Vector2 _rotation;
-    
 
     [Header("Component References")]
     [SerializeField] private PlayerInputReader _inputReader;
@@ -28,7 +26,6 @@ public class PlayerMasterScript : MonoBehaviour
     [SerializeField] private PlayerAnimationController _animationController;
     [SerializeField] private PlayerFootIK _footIK;
     [SerializeField] private PlayerHeadIK _headIK;
-    [SerializeField] private PlayerBodyIK _bodyIK;
 
     [Header("Timing Parameters")]
     [SerializeField] private float _jumpIgnoreGroundDuration = 0.15f;
@@ -55,14 +52,13 @@ public class PlayerMasterScript : MonoBehaviour
         if (_animationController == null) _animationController = GetComponent<PlayerAnimationController>();
         if (_footIK == null) _footIK = GetComponent<PlayerFootIK>();
         if (_headIK == null) _headIK = GetComponent<PlayerHeadIK>();
-        if (_bodyIK == null) _bodyIK = GetComponent<PlayerBodyIK>();
 
         if (_movementController != null) _movementController.SetGroundMask(_groundMask);
         if (_footIK != null) _footIK.SetGroundMask(_groundMask);
 
         if (_cameraController != null)
         {
-            _cameraController.UpdateCameraView(true); // Default to First Person
+            _cameraController.UpdateCameraView(false); // Default to First Person
         }
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -80,23 +76,7 @@ public class PlayerMasterScript : MonoBehaviour
         _inputReader.ReadInput();
         PlayerInputReader.PlayerInputData inputData = _inputReader.GetInputData();
         ChangeState(inputData.gaitState, inputData.jumpRequested,  inputData.moveInput);
-        if (_currentPlayerState == _previousPlayerState)
-        {
-            // Increment frame count if the state is the same
-            _stateFrameCount++;
-        }
-        else
-        {
-            // Don't log a zero-count on the very first frame of the game
-            if (_stateFrameCount > 0)
-            {
-                Debug.Log($"<color=cyan>{_previousPlayerState}</color> x{_stateFrameCount}");
-            }
-
-            // Reset tracking for the new state
-            _previousPlayerState = _currentPlayerState;
-            _stateFrameCount = 1; // Count this initial frame
-        }
+        
         // 1. Movement (gravity, root motion, position)
         _movementController.HandleMovement(_currentPlayerState, inputData.jumpRequested, inputData.moveDirection);
 
@@ -124,7 +104,6 @@ public class PlayerMasterScript : MonoBehaviour
         // 4. IK systems (automatic execution order via Unity)
         _footIK.SetState(_currentPlayerState);
         _headIK.SetState(_currentPlayerState);
-        _bodyIK.SetState(_currentPlayerState);
         
         // Only update camera priority when mode changes
         if (inputData.shouldChangeCamera)
@@ -150,7 +129,7 @@ public class PlayerMasterScript : MonoBehaviour
         }
 
         // 1. Trigger Jump Phase
-        if (jumpRequested && _currentPlayerState != PlayerState.Fall && _currentPlayerState != PlayerState.Launch)
+        if (jumpRequested && _currentPlayerState != PlayerState.Fall && _currentPlayerState != PlayerState.Launch )
         {
             _currentPlayerState = PlayerState.Launch;
             _jumpStateTimeout = JUMP_IGNORE_GROUND_DURATION; // Lock the ground check out

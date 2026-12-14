@@ -1,0 +1,10 @@
+{
+    "name": "Aiwithmann.Massrenamer.Editor",
+    "references": [
+      "Aiwithmann.Massrenamer"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": []
+}

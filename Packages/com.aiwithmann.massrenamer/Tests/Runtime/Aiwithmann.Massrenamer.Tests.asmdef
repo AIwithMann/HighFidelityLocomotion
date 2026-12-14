@@ -1,0 +1,11 @@
+{
+    "name": "Aiwithmann.Massrenamer.Tests",
+    "references": [
+        "Aiwithmann.Massrenamer"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": []
+}

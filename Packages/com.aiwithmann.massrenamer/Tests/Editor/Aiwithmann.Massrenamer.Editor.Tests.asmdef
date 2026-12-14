@@ -1,0 +1,14 @@
+{
+    "name": "Aiwithmann.Massrenamer.Editor.Tests",
+    "references": [
+        "Aiwithmann.Massrenamer.Editor",
+        "Aiwithmann.Massrenamer"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": []
+}
