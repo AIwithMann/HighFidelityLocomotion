@@ -546,7 +546,7 @@ Transform:
   m_GameObject: {fileID: 385642864}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.14970806, z: 0, w: 0.98873025}
-  m_LocalPosition: {x: -13.966947, y: -0.5660001, z: -6.1190557}
+  m_LocalPosition: {x: -13.966947, y: -0.60599995, z: -6.1190557}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1234,12 +1234,69 @@ Transform:
   m_GameObject: {fileID: 840032624}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: 42.30938, y: 1.604, z: 37.96757}
+  m_LocalPosition: {x: 42.30938, y: 1.564, z: 37.96757}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &854618681
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2148393944661195591, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_Name
+      value: Grass
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 362.2835
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 129
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 230
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.00000015695824
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9118107998107530565, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6d6b4a53c211f9a43bb3f6250dd0590e, type: 3}
 --- !u!95 &958636583
 Animator:
   serializedVersion: 7
@@ -1300,6 +1357,7 @@ MonoBehaviour:
   _groundMask:
     serializedVersion: 2
     m_Bits: 64
+  _rotation: {x: 0, y: 0}
   _inputReader: {fileID: 958636590}
   _movementController: {fileID: 958636589}
   _rotationController: {fileID: 919132148408011727}
@@ -1307,6 +1365,7 @@ MonoBehaviour:
   _animationController: {fileID: 958636587}
   _footIK: {fileID: 958636586}
   _headIK: {fileID: 919132148408011726}
+  _bodyIK: {fileID: 919132148408011728}
   _jumpIgnoreGroundDuration: 0.15
   _impactIgnoreGroundDuration: 2
 --- !u!114 &958636586
@@ -1333,7 +1392,6 @@ MonoBehaviour:
   _maxIKRotationWeight: 1
   _maxStepHeight: 0.5
   _pelvisAdjustmentSpeed: 5
-  _jumpStateWeight: 0.2
   _lastPelvisOffset: 0
 --- !u!114 &958636587
 MonoBehaviour:
@@ -1400,7 +1458,7 @@ MonoBehaviour:
   _moveSpeed: 5
   _acceleration: 1
   _deceleration: 1
-  _jumpHeight: 1.7433
+  _jumpHeight: 2
   _gravity: -9.81
   _gravityMultiplier: 1.2
   _rayCastLength: 1.5
@@ -1408,6 +1466,7 @@ MonoBehaviour:
   _groundCheck: {fileID: 1526615369}
   _groundDistance: 0.45
   _animator: {fileID: 958636583}
+  _bodyIK: {fileID: 0}
   _impactTransitoinDuration: 1
   _impactPredictionBuffer: 0.1
   _maxFallPredictionDistance: 50
@@ -1513,7 +1572,7 @@ CharacterController:
   m_Radius: 0.5
   m_SlopeLimit: 55
   m_StepOffset: 0.2
-  m_SkinWidth: 0.0001
+  m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0.8, z: 0}
 --- !u!1 &1102485288
@@ -2010,7 +2069,7 @@ Transform:
   m_GameObject: {fileID: 1582839603}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: 42.30938, y: 1.604, z: 37.96757}
+  m_LocalPosition: {x: 42.30938, y: 1.564, z: 37.96757}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2380,7 +2439,7 @@ Transform:
   m_GameObject: {fileID: 1836291351}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.14970806, z: 0, w: 0.98873025}
-  m_LocalPosition: {x: -14.116346, y: -0.39600003, z: -3.9663343}
+  m_LocalPosition: {x: -14.116346, y: -0.436, z: -3.9663343}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3346,7 +3405,7 @@ Transform:
   m_GameObject: {fileID: 919132148408011725}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 42.30938, y: 0.04, z: 38.01957}
+  m_LocalPosition: {x: 42.30938, y: 0, z: 38.01957}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3503,6 +3562,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ebaebe07eb1f212428d86060803fa1e2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerBodyIK
+  _animator: {fileID: 958636583}
+  _characterController: {fileID: 958636591}
+  _bodyPositionOffsetY: 0.96
+  _springStiffness: 10000
+  _springDamping: 28
+  _launchDipFactor: 0.15
 --- !u!1 &939789574891193365
 GameObject:
   m_ObjectHideFlags: 0
@@ -6429,6 +6494,7 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 778745848}
+  - {fileID: 854618681}
   - {fileID: 1582839605}
   - {fileID: 779566393}
   - {fileID: 332651033}
